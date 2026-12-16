@@ -256,12 +256,30 @@ the selected stages run.
 
 The `inline` stage checks a Ruby source with `check "lib", inline: true`
 and a `#: (Integer) -> String` method comment. The input has no separate
-signature file. Six cases cover a valid call, incorrect return and argument
+signature file. Six method cases cover a valid call, incorrect return and argument
 types separately and together, an unknown type and malformed RBS.
 The stage also runs the valid file and each isolated type mismatch directly
 with ZRuby. These runs check enforcement independently of Steep's static
 diagnostics. The combined case checks both diagnostics with Steep and
 makes no assumption about which error ZRuby would report first.
+
+Three additional collection cases cover valid stores, four independent
+type mismatches and a nested hash. Steep reports all four mismatches in
+one run. The ZRuby probes isolate each invalid store in its own process
+to check array elements, hash keys, hash values and a union element type.
+
+The nested case illustrates a difference between checking and execution.
+
+```ruby
+items = [] #: Array[Hash[Symbol, String]]
+items << {message: 42}
+```
+
+Steep on both engines reports `Ruby::ArgumentTypeMismatch` on line 2.
+The patched 8e0a0dc ZRuby build ran this file directly with exit 0.
+Assigning the same integer to a directly annotated `Hash[Symbol, String]`
+raised a fatal type error. The nested test asserts only the Steep result
+so that deeper runtime checks can be added independently.
 
 The `inline` and `groups` stages share a [runner](../test/check_project.rb)
 that checks the file, line, start and end columns and diagnostic code against
