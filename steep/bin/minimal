@@ -22,6 +22,7 @@ for n in "${stages[@]}"; do
       libs="$lab/.work/native"
       while read -r _ gem; do
         case "$gem" in
+          ast-*|parser-*|racc-*) if ((n >= 15)); then libs="$libs:$lab/.work/gems/${gem%.gem}/lib"; fi ;;
           rbs-*|psych-*|logger-*|tsort-*) libs="$libs:$lab/.work/gems/${gem%.gem}/lib" ;;
         esac
       done < steep/deps/gems.sha256

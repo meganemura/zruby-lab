@@ -133,7 +133,7 @@ if defined?(Steep::Subtyping::Check)
     def self.tagged(_tag)
       yield
     end
-    def self.debug = nil
+    def self.debug(*_args) = nil
   end
 
   class RootNames < Steep::AST::Types::Factory

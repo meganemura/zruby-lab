@@ -1,11 +1,11 @@
 # Growing Steep from a small subset
 
-After the normal lab setup, use Bash 4+ and host Ruby with Prism 2.3.0
+After the normal lab setup, use Bash 4+ and host Ruby with Prism 2.3.0, parser 3.3.14.0,
 and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
 
 ```sh
 steep/verify minimal
-steep/bin/minimal 1 3 8 13 14
+steep/bin/minimal 1 3 8 13 14 15 16
 BENCH=1 steep/bin/minimal 6
 ```
 
@@ -21,7 +21,11 @@ stages. The full runner remains independent.
 | 4 | Boolean, literal and variable | 12 | 75 |
 | 13 | Interface type parameters and RBS-backed inheritance | 37 | 612 |
 | 14 | Type variable variance and constraint solving | 38 | 620 |
+| 15 | Ruby method parameters and method subtyping | 39 | 646 |
+| 16 | Parameter diagnostics and source locations | 41 | 658 |
 | 5 | Tuple and record | 14 | 96 |
+| 15 | Ruby method parameters and method subtyping | 39 | 646 |
+| 16 | Parameter diagnostics and source locations | 41 | 658 |
 | 6 | Instance, class, self and substitution | 18 | 130 |
 | 7 | RBS namespace and type name, Steep named types | 21 | 183 |
 | 8 | Built-in types | 22 | 196 |
@@ -31,8 +35,10 @@ stages. The full runner remains independent.
 | 12 | Type factory, interfaces, constraints and subtype checker | 36 | 605 |
 | 13 | Interface type parameters and RBS-backed inheritance | 37 | 612 |
 | 14 | Type variable variance and constraint solving | 38 | 620 |
+| 15 | Ruby method parameters and method subtyping | 39 | 646 |
+| 16 | Parameter diagnostics and source locations | 41 | 658 |
 
-The last stage includes 584 definitions from Steep and 36 from RBS.
+The last stage includes 622 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
 by type variable bounds.
@@ -51,7 +57,7 @@ substitution through a generic superclass. Compare verdicts and failure
 paths across engines. Four type parameters also round-trip through the
 Steep factory with their names and variances intact.
 
-Stages 13 and 14 load the RBS 4.3.0 library and its native extension. ZRuby
+Stages 13–16 load the RBS 4.3.0 library and its native extension. ZRuby
 uses the pinned dependencies and boot adapters from the lab setup. The
 counts above cover the generated files only. Both RBS namespace and type
 name sources must come from the generated tree exactly once. The rest
@@ -61,6 +67,18 @@ Stage 14 infers variance from `^(X, Z) -> [Y, Z]`. For bounds from Child
 to Parent, the constraint solver must choose Parent for X and Child for Y.
 Z occurs in both positions and is invariant. Reversing the bounds must
 raise UnsatisfiableConstraint with the failing relation and variable.
+
+Stage 15 uses the parser gem’s Ruby 3.3 grammar for method definitions and
+RBS for signatures. It checks parameter binding and 15 method subtype pairs,
+including keyword arguments, rest arguments, blocks and generic methods.
+Compare both the failure class and the ordered path through the result tree.
+The generator resolves explicit RBS `use` imports when emitting inline
+method and reader types. Wildcard imports are outside this subset.
+
+Stage 16 uses Prism to extract Base and the three parameter diagnostic
+classes from Steep’s diagnostic/ruby.rb. Both variants use the same slice.
+No diagnostic registry is loaded. Five invalid definitions check codes,
+messages, source spans and character positions, including Japanese names.
 
 Shape#to_s has a local String return signature. MethodType#+ takes the
 signature of unify_overload, which it delegates to. Builder::Config#initialize

@@ -109,3 +109,8 @@ if ARGV[1] == "bench"
   require_relative "subtype_bench"
   SubtypeBench.run(builder, relations, ARGV.fetch(2))
 end
+
+if defined?(Steep::TypeInference::MethodParams)
+  require_relative "methods"
+  MethodChecks.run(factory, checker)
+end

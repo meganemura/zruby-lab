@@ -18,21 +18,25 @@ LAYERS = [
   %w[subtyping/stats subtyping/cache],
   %w[logic proc factory interface/shape interface/function interface/method_type interface/block interface/builder subtyping/constraints subtyping/check],
   %w[interface/type_param],
-  %w[subtyping/variable_variance]
+  %w[subtyping/variable_variance],
+  %w[type_inference/method_params],
+  %w[diagnostic/helper diagnostic/ruby]
 ]
 
-def collect(members, scope, signatures)
+def collect(members, scope, signatures, imports)
   members.each do |member|
     case member
     when RBS::AST::Declarations::Module, RBS::AST::Declarations::Class
       if member.is_a?(RBS::AST::Declarations::Class) && !member.type_params.empty?
         signatures[[scope + [member.name.to_s], :params]] = member.type_params.map(&:name)
       end
-      collect(member.members, scope + [member.name.to_s], signatures)
+      collect(member.members, scope + [member.name.to_s], signatures, imports)
     when RBS::AST::Members::MethodDefinition
-      signatures[[scope, member.kind, member.name]] = member.overloads.map { |o| o.method_type.to_s }
+      signatures[[scope, member.kind, member.name]] = member.overloads.map do |overload|
+        overload.method_type.map_type { |type| type.map_type_name { |name, *_| imports.resolve(name) } }.to_s
+      end
     when RBS::AST::Members::AttrReader
-      signatures[[scope, :reader, member.name]] = [member.type.to_s]
+      signatures[[scope, :reader, member.name]] = [member.type.map_type_name { |name, *_| imports.resolve(name) }.to_s]
     end
   end
 end
@@ -93,7 +97,22 @@ class Annotate < Prism::Visitor
   end
 end
 
+# Keep just the diagnostic classes used by MethodParams, without the
+# registry, severity configuration or unrelated diagnostic dependencies.
+def parameter_diagnostics(src)
+  body = Prism.parse(src).value.statements
+  %w[Steep Diagnostic Ruby].each do |name|
+    body = body.body.grep(Prism::ModuleNode).find { |mod| mod.name.to_s == name }.body
+  end
+  names = %w[Base MethodArityMismatch MethodParameterMismatch DifferentMethodParameterKind]
+  classes = body.body.grep(Prism::ClassNode).select { |node| names.include?(node.name.to_s) }
+  raise "Missing diagnostic class" unless classes.map { |node| node.name.to_s } == names
+  parts = classes.map { |node| "      " + node.slice }
+  (["module Steep", "  module Diagnostic", "    module Ruby"] + parts + ["    end", "  end", "end"]).join("\n") + "\n"
+end
+
 def build(upstream, out, level)
+
   files = LAYERS.take(level).flatten.map do |name|
     next name if name.start_with?("rbs/")
     name.include?("/") ? "steep/#{name}" : "steep/ast/types/#{name}"
@@ -108,10 +127,15 @@ def build(upstream, out, level)
       sig = "#{root}/sig/#{path}.rbs"
     end
     src = File.read("#{root}/lib/#{path}.rb")
+    src = parameter_diagnostics(src) if path == "steep/diagnostic/ruby"
     buffer = RBS::Buffer.new(name: sig, content: File.read(sig))
-    _, _, decls = RBS::Parser.parse_signature(buffer)
+    _, directives, decls = RBS::Parser.parse_signature(buffer)
+    imports = RBS::Environment::UseMap.new(table: RBS::Environment::UseMap::Table.new)
+    directives.grep(RBS::AST::Directives::Use).each do |use|
+      use.clauses.each { |clause| imports.build_map(clause) }
+    end
     signatures = {}
-    collect(decls, [], signatures)
+    collect(decls, [], signatures, imports)
     # No signature for this JSON hook in the pinned RBS gem.
     signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?untyped state) -> String"] if path == "rbs/type_name"
     signatures[[%w[Steep Interface Shape], :instance, :to_s]] ||= ["() -> String"] if path == "steep/interface/shape"
