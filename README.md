@@ -70,8 +70,12 @@ The core stage runs longer batches first. Each engine records the suite,
 test name, result code and assertion count in a local file. The runner
 compares sorted records and checks their count against the summary.
 Use `steep/bin/core NAME` to rerun a single listed suite on both engines.
-The master entry selects 14 tests covering worker dispatch, progress,
-file broadcasts and database queries. It does not run the full MasterTest.
+The master entry runs [27 selected tests](steep/test/core-master) covering
+worker startup, dispatch, progress, file broadcasts, database queries and
+signature indexing. The tests use launcher doubles to exercise worker
+replacement after signature changes. The runner checks the sorted test
+names against the list so missing tests fail even if both engines omit them.
+Keep the list sorted with `LC_ALL=C` when updating it.
 
 For individual checks use the commands in `steep/bin/`.
 
@@ -241,7 +245,7 @@ stderr and exit status with one worker. Of these, 43 exited successfully.
 Both engines returned status 1 for diagnostics-ruby-unsat and enumerator
 because their outputs differed from the stored expectations.
 
-Across targeted runs, the 54 full suites and selected MasterTest cases yielded 1,197 tests and 5,320
+Across targeted runs, the 54 full suites and selected MasterTest cases yielded 1,210 tests and 5,422
 assertions per engine, with no failures or errors. Both skipped one
 validation case for changed RBS alias resolution. The CLI stage passed
 48 CLI tests and 11 checkfile tests with the ZRuby subprocess. The three

@@ -6,12 +6,14 @@ export LAB_TESTS_READY=1
 results=$(mktemp -d "$lab/.work/core.XXXXXXXX")
 echo "Results: $results"
 cp "$lab/steep/test/core-suites" "$results/suites"
+cp "$lab/steep/test/core-master" "$results/master.tests"
 batch() {
   local name=${1##*/} engine ref log failed=0
   echo "Running $*"
   if [[ $1 == master ]]; then
     # Run the coordinator tests that do not need an editor or child Steep command.
-    export TEST_NAME='/^MasterTest#test_(stats_from_database|query_diagnostics_from_database|on_type_check_update_|type_check_request__|start_type_check_|broadcast_file_contents)/'
+    TEST_NAME="/^MasterTest#($(paste -sd '|' "$results/master.tests"))$/"
+    export TEST_NAME
   else
     unset TEST_NAME
   fi
@@ -27,6 +29,11 @@ batch() {
     LC_ALL=C sort "$log.cases" >"$log.sorted" || failed=1
     [[ $(wc -l <"$log.sorted") == "$(cut -d " " -f1 "$log.summary")" ]] || failed=1
   done
+  if [[ $name == master ]]; then
+    # A renamed or missing upstream test would otherwise vanish on both engines.
+    cut -f2 "$results/master.cruby.sorted" >"$results/master.actual"
+    diff -u "$results/master.tests" "$results/master.actual" || failed=1
+  fi
   cat "$results/$name.zruby.summary"
   diff -u "$results/$name."{cruby,zruby}.summary || failed=1
   diff -u "$results/$name."{cruby,zruby}.sorted || failed=1

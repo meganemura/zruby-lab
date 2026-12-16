@@ -286,8 +286,8 @@ the CLI contracts. Unit and self-check entry points verify that the
 generated files are loaded, except for the CLI entry point in tests
 that do not require it.
 
-On Steep 212eb6f the annotated core run matched CRuby for 1,197 tests
-and 5,320 assertions across 54 full suites and selected MasterTest cases.
+On Steep 212eb6f the annotated core run matched CRuby for 1,210 tests
+and 5,422 assertions across 54 full suites and [27 MasterTest cases](../test/core-master).
 Both skipped the same validation test for changed RBS alias resolution.
 The annotated CLI and CRuby both completed the full self-check with no
 type errors and matching normalized diagnostics and logs.
