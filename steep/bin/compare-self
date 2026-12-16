@@ -9,7 +9,8 @@ for engine in cruby zruby; do
   reference=0
   [[ $engine == cruby ]] && reference=1
   status=0
-  REFERENCE=$reference "$lab/steep/bin/self-check" "$@" >"$out/$engine.out" 2>"$out/$engine.err" || status=$?
+  TIMEFORMAT="%3R"
+  { time REFERENCE=$reference "$lab/steep/bin/self-check" "$@" >"$out/$engine.out" 2>"$out/$engine.err"; } 2>"$out/$engine.seconds" || status=$?
   echo "$status" >"$out/$engine.status"
   if ((status > 1)) || grep -qE 'FATAL:|Unexpected error:' "$out/$engine.err"; then
     echo "Execution failed. See $out/$engine.err" >&2
@@ -21,3 +22,6 @@ done
 for field in status diagnostics warnings; do
   diff -u "$out/cruby.$field" "$out/zruby.$field"
 done
+if [[ ${LAB_SHOW_TIMES:-0} == 1 ]]; then
+  awk 'NR==1 { c=$1 } NR==2 { printf "Self-check, one run per engine: CRuby %.3fs, ZRuby %.3fs (%.2fx)\n", c, $1, $1/c }' "$out/"{cruby,zruby}.seconds
+fi

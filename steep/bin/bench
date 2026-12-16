@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lab=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$lab"
+if [[ ${1:-} == self ]]; then
+  shift
+  export LAB_SHOW_TIMES=1 LC_NUMERIC=C
+  exec steep/bin/compare-self "$@"
+fi
+exec ruby steep/bench/cli.rb "$@"

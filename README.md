@@ -82,6 +82,11 @@ Smoke comparisons include the random success emoji.
 Self-check normalizes Prism installation paths and
 logger timestamps and process IDs, retaining messages and rejecting fatal errors.
 
+## Performance
+
+Run `steep/bin/bench` for CLI and in-process timings or `steep/bin/bench self`
+for Steep itself. See [benchmark methodology and results](steep/bench/README.md).
+
 ## Bundler experiment
 
 Run `steep/verify bundle` with Bundler and make on PATH, the compiler
@@ -111,9 +116,15 @@ lexer breaks in Ruby, leaving the parsing loop in C. This avoids a
 crash observed with a direct C block callback on the pinned runtime.
 The test checks the exact loaded extension path and compares both
 parser entry points with CRuby, including error and early-exit cases.
-Other stages can still use Racc's Ruby fallback. RBS and Psych still
-use the lab's prebuilt extensions. The patched parser, FFI and runtime
-libraries use prepared adapters or local gem metadata.
+Other stages can still use Racc's Ruby fallback.
+
+The bundle stage builds RBS 4.3.0 with its own extconf and the lab's
+compatibility header. The launcher checks the loaded paths of both
+rbs.rb and rbs_extension.so. A separate probe compares generic methods,
+Unicode source positions, type rendering and syntax errors against CRuby.
+The ordinary runner still uses the RBS extension from setup. Both paths
+use a prebuilt Psych. The patched parser, FFI and runtime libraries use
+prepared adapters or local gem metadata.
 
 The stage compares locked gem names and checks each lockfile remains
 unchanged through the CLI runs. Builtin versions, lockfile metadata and

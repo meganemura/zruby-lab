@@ -4,7 +4,7 @@ repo, cache, manifest = ARGV
 specs = File.readlines(manifest).filter_map do |line|
   archive = File.join(cache, line.split.last)
   spec = Gem::Package.new(archive).spec
-  if spec.name == "racc" || (spec.extensions.empty? && spec.name != "parser")
+  if %w[racc rbs].include?(spec.name) || (spec.extensions.empty? && spec.name != "parser")
     FileUtils.cp(archive, File.join(repo, "../zruby/vendor/cache"))
     next
   end

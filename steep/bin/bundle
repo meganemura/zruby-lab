@@ -44,12 +44,18 @@ SH
   grep -q '^    steep (2.2.0)$' Gemfile.lock
   if [[ $engine == zruby ]]; then
     test -x "$LAB_GEM_REPO/bin/steep"
+    test -s "$LAB_GEM_REPO/gems/rbs-4.3.0/lib/rbs_extension.so"
+    ruby "$lab/steep/lib/comments.rb" "$LAB_GEM_REPO/gems/rbs-4.3.0/lib"
     bash "$lab/steep/test/racc.sh" "$out"
+    ruby -I"$LAB_PRISM/lib" "$lab/steep/test/rbs.rb" >"$out/cruby/rbs.out" 2>"$out/cruby/rbs.err"
+    LAB_SCRIPT="$lab/steep/test/rbs.rb" "$lab/steep/run" >rbs.out 2>rbs.err
+    diff -u "$out/cruby/rbs.out" rbs.out
+    diff -u "$out/cruby/rbs.err" rbs.err
     export PATH="$PWD/tools:$LAB_GEM_REPO/bin:$base_path"
     for archive in vendor/cache/*.gem; do
       name=$(basename "$archive" .gem)
       test ! -L "$LAB_GEM_REPO/gems/$name"
-      diff -qr -x cparse.so "$work/gems/$name/lib" "$LAB_GEM_REPO/gems/$name/lib"
+      diff -qr -x cparse.so -x rbs_extension.so "$work/gems/$name/lib" "$LAB_GEM_REPO/gems/$name/lib"
     done
   fi
   awk '/^    [a-zA-Z0-9_-]+ \(/ { print $1 }' Gemfile.lock | sort >dependencies

@@ -1,0 +1,12 @@
+--- a/ext/rbs_extension/extconf.rb
++++ b/ext/rbs_extension/extconf.rb
+@@ -1,4 +1,9 @@
+ require 'mkmf'
+ 
++lab = ENV.fetch("LAB_ROOT")
++$INCFLAGS << " -I#{lab}/.work/native -include #{lab}/steep/native/compat.h"
++# Keep the extension's parser symbols separate from ZRuby's embedded RBS.
++$LDFLAGS << " -Wl,-Bsymbolic"
++
+ $INCFLAGS << " -I$(top_srcdir)" if $extmk
+ $INCFLAGS << " -I$(srcdir)/../../include"
