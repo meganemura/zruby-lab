@@ -7,9 +7,15 @@ out=$(mktemp -d "$lab/.work/minimal.XXXXXXXX")
 echo "Outputs: $out"
 ruby steep/minimal/build.rb .work/steep "$out" "$@"
 mapfile -t stages < "$out/stages"
+if [[ ${BENCH:-0} == 1 && ! -d $out/6 && ! -d $out/14 ]]; then
+  echo "Include stage 6 or 14 for BENCH=1" >&2
+  exit 2
+fi
 for n in "${stages[@]}"; do
   dir="$out/$n"
-  for engine in cruby plain typed; do
+  engines=(cruby plain typed)
+  if [[ ${BENCH:-0} == 1 && ${REVERSE_ZRUBY:-0} == 1 ]]; then engines=(cruby typed plain); fi
+  for engine in "${engines[@]}"; do
     cmd=("$prefix/bin/zruby" -I"$dir/$engine")
     if [[ $engine == cruby ]]; then cmd=(ruby -I"$dir/plain"); fi
     if ((n >= 13)) && [[ $engine != cruby ]]; then
@@ -23,8 +29,12 @@ for n in "${stages[@]}"; do
            -I"$libs" -r"$lab/steep/lib/boot.rb")
     fi
     if [[ $engine == typed ]]; then typed_cmd=("${cmd[@]}"); fi
+    args=("$dir/files")
+    if [[ ${BENCH:-0} == 1 && $n == 14 ]]; then
+      args+=(bench "$dir/$engine.times")
+    fi
     status=0
-    "${cmd[@]}" steep/minimal/exercise.rb "$dir/files" >"$dir/$engine.out" 2>"$dir/$engine.err" || status=$?
+    "${cmd[@]}" steep/minimal/exercise.rb "${args[@]}" >"$dir/$engine.out" 2>"$dir/$engine.err" || status=$?
     echo "$status" >"$dir/$engine.status"
     if ((status)) || [[ -s $dir/$engine.err ]]; then
       cat "$dir/$engine.err" >&2
@@ -32,6 +42,9 @@ for n in "${stages[@]}"; do
       exit 1
     fi
     if [[ $engine != cruby ]]; then diff -u "$dir/cruby.out" "$dir/$engine.out"; fi
+    if [[ ${BENCH:-0} == 1 && $n == 6 ]]; then
+      "${cmd[@]}" steep/minimal/bench.rb "$dir/files" >"$dir/$engine.times"
+    fi
   done
   if ((n >= 2)); then
     if "${typed_cmd[@]}" steep/minimal/exercise.rb "$dir/files" reject \
@@ -41,14 +54,10 @@ for n in "${stages[@]}"; do
       exit 1
     fi
   fi
+  if [[ ${BENCH:-0} == 1 && ( $n == 6 || $n == 14 ) ]]; then
+    for engine in cruby plain typed; do
+      echo "Stage $n $engine"
+      cat "$dir/$engine.times"
+    done
+  fi
 done
-if [[ ${BENCH:-0} == 1 ]]; then
-  dir="$out/6"
-  [[ -d $dir ]] || { echo "Include stage 6 for BENCH=1" >&2; exit 2; }
-  for engine in cruby plain typed; do
-    cmd=("$prefix/bin/zruby" -I"$dir/$engine")
-    if [[ $engine == cruby ]]; then cmd=(ruby -I"$dir/plain"); fi
-    echo "$engine"
-    "${cmd[@]}" steep/minimal/bench.rb "$dir/files" | tee "$dir/$engine.times"
-  done
-fi

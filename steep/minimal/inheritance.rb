@@ -55,6 +55,7 @@ puts variances.inspect
 
 builder = Steep::Interface::Builder.new(factory, implicitly_returns_nil: false)
 checker = Steep::Subtyping::Check.new(builder: builder)
+relations = []
 [
   ["Child", "Parent", true],
   ["Leaf", "Parent", true],
@@ -74,6 +75,7 @@ checker = Steep::Subtyping::Check.new(builder: builder)
 ].each do |left, right, expected|
   sub, sup = [left, right].map { |name| factory.type(RBS::Parser.parse_type("::#{name}")) }
   pair = Steep::Subtyping::Relation.new(sub_type: sub, super_type: sup)
+  relations << [pair, expected]
   result = checker.check(pair, constraints: Steep::Subtyping::Constraints.empty,
                          self_type: nil, instance_type: nil, class_type: nil)
   raise pair.to_s unless result.success? == expected
@@ -101,4 +103,9 @@ if defined?(Steep::Subtyping::VariableVariance)
     raise unless error.var == :X && error.sub_type == parent && error.super_type == child
     puts [error.class.name, error.var, error.result.relation.to_s].inspect
   end
+end
+
+if ARGV[1] == "bench"
+  require_relative "subtype_bench"
+  SubtypeBench.run(builder, relations, ARGV.fetch(2))
 end

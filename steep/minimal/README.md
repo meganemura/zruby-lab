@@ -100,3 +100,42 @@ on Linux x86-64 with CRuby 3.4.6 and patched ReleaseFast ZRuby 8e0a0dc.
 Union timings varied enough to change the ordering of the two ZRuby
 variants. Annotated substitution took longer in all five runs. These
 measurements exclude CLI startup, parsing a project and full type checking.
+
+### Subtype checks with RBS
+
+Run `BENCH=1 steep/bin/minimal 14` to time the 15 relations from stage 13.
+Each sample uses 100 independent Steep checkers with a shared interface
+builder and resolved RBS environment. Each checker sees all 15 relations
+in order. The timed loop includes constructing empty constraints and
+checking all 1,500 verdicts. It excludes setup, parsing, construction of
+the checkers and cache priming.
+
+- Fresh means the subtype cache starts empty for each group of 15.
+  Recursive checks can reuse results within a group.
+- Cached repeats the same relations after one untimed pass. The harness
+  verifies that all 15 entries exist in each checker before timing.
+
+The two modes alternate order. Each process discards one warmup per mode
+and reports the median of seven samples. Repeat with the ZRuby variants
+in alternating order to check the effect of generated annotations.
+
+```sh
+for i in 1 2 3 4 5 6; do
+  BENCH=1 REVERSE_ZRUBY=$((i % 2)) steep/bin/minimal 14
+done
+```
+
+Median times across six runs on Linux x86-64 with CRuby 3.4.6 and patched
+ReleaseFast ZRuby 8e0a0dc, per 1,500 checks.
+
+| Subtype cache | CRuby | ZRuby original | ZRuby annotated |
+|---|---:|---:|---:|
+| Fresh | 73.91 ms | 163.82 ms | 162.15 ms |
+| Cached | 10.11 ms | 20.35 ms | 21.23 ms |
+
+Each column gives an independent median. Within each run, dividing the
+annotated time by the original ZRuby time gave median ratios of 1.008
+(fresh) and 1.067 (cached). The annotated variant was faster in three
+fresh runs and one cached run. These small samples give no clear evidence
+of a speedup from annotations. This workload reuses parsed types and
+cannot predict the time for a full project check.
