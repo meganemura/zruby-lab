@@ -170,7 +170,12 @@ end
 
 def annotate(path, src, sig)
   return [src, 0] if path == "steep/version"
-  buffer = RBS::Buffer.new(name: sig, content: File.read(sig))
+  content = File.read(sig)
+  # The isolated UseMap has no declarations for wildcard expansion.
+  if path == "steep/drivers/utils/driver_helper"
+    content = content.sub("use LanguageServer::Protocol::Transport::Io::*", "use LanguageServer::Protocol::Transport::Io::Reader, LanguageServer::Protocol::Transport::Io::Writer")
+  end
+  buffer = RBS::Buffer.new(name: sig, content: content)
   _, directives, decls = RBS::Parser.parse_signature(buffer)
   imports = RBS::Environment::UseMap.new(table: RBS::Environment::UseMap::Table.new)
   directives.grep(RBS::AST::Directives::Use).each do |use|
@@ -178,6 +183,8 @@ def annotate(path, src, sig)
   end
   signatures = {}
   collect(decls, [], signatures, imports)
+  # Check declares this reader without assigning @targets.
+  signatures[[%w[Steep Drivers Check], :reader, :targets]] ||= ["nil"] if path == "steep/drivers/check"
   # No signature for this JSON hook in the pinned RBS gem.
   signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?untyped state) -> String"] if path == "rbs/type_name"
   signatures[[%w[Steep Interface Shape], :instance, :to_s]] ||= ["() -> String"] if path == "steep/interface/shape"
@@ -301,6 +308,23 @@ def prepare_project(root)
   File.write("#{root}/sig/skip/ignored.rbs", "class (")
 end
 
+def build_cli(upstream, dir)
+  dest = File.join(dir, "cli")
+  FileUtils.cp_r("#{dir}/typed/.", dest)
+  extra = %w[steep/cli steep/drivers/check steep/drivers/utils/driver_helper steep/path_helper]
+  total = extra.sum do |path|
+    file = "#{dest}/#{path}.rb"
+    FileUtils.mkdir_p(File.dirname(file))
+    # Preserve the runner’s existing check driver compatibility patch.
+    root = path == "steep/drivers/check" ? ".work/overlay" : upstream
+    src = File.read("#{root}/lib/#{path}.rb")
+    typed, count = annotate(path, src, "#{upstream}/sig/#{path}.rbs")
+    File.write(file, typed)
+    count
+  end
+  puts "CLI adds #{extra.size} files, #{total} annotated method definitions"
+end
+
 upstream, out, *stages = ARGV
 valid = (1..LAYERS.size).map(&:to_s)
 stages = valid if stages.empty?
@@ -315,3 +339,4 @@ stages.each do |stage|
   build(upstream, dir, stage.to_i, cache)
   prepare_project(File.join(dir, "project")) if stage.to_i >= 22
 end
+build_cli(upstream, "#{out}/26") if ENV["MINIMAL_CLI"] == "1" && stages.include?("26")

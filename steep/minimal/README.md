@@ -167,13 +167,28 @@ Stage 26 uses the full LSPFormatter to convert Ruby and RBS errors to
 the data consumed by DiagnosticPrinter. It prints code excerpts and
 GitHub Actions annotations with colors disabled. No server is started.
 
-Set `MINIMAL_CLI=1` to also run the full Steep CLI on the stage 26
-project using CRuby and the lab ZRuby runner. Both must exit 1 for the
-formatter in code and github modes, with the diagnostic body also found
-in the annotated subset output. Both must exit 0 for the valid file.
-Compare stdout after normalizing only the randomly chosen success emoji
-and require empty stderr. Raw streams and statuses remain in the stage
-directory. The CLI uses the full checkout outside the annotated subset.
+## Running the full CLI with the generated files
+
+Set `MINIMAL_CLI=1` with stage 26 to run the full Steep executable
+on CRuby, ordinary lab ZRuby and ZRuby with an annotated overlay.
+The overlay adds CLI, Drivers::Check, DriverHelper and PathHelper
+to the generated subset, for 88 files and 1,571 annotated method
+definitions. Remaining dependencies load from the normal lab setup.
+The generator preserves the lab's Check patch, types its unused targets
+reader as nil and expands the transport wildcard import into Reader and
+Writer for the isolated RBS resolver.
+
+Before checking files, a separate ZRuby process verifies that every
+generated file is loaded and that passing an Integer as CLI argv
+triggers an Array contract error. The three CLI runs must exit 1
+for the formatter in code and github modes, with the diagnostic body
+also found in the annotated subset output. All must exit 0 for the
+valid file. Compare stdout after normalizing only the randomly chosen
+success emoji and require empty stderr. Raw streams and statuses remain
+in the stage directory. See [timings](../bench/README.md) to reuse the
+overlay for benchmarks.
+
+## Annotation generation
 
 The generator also handles Class.new and Struct.new blocks assigned
 to constants, and module functions. It uses local String signatures

@@ -16,6 +16,11 @@ commands = {
   cruby: [RbConfig.ruby, "-I", "#{upstream}/lib", "#{upstream}/exe/steep"],
   zruby: ["#{lab}/steep/run"]
 }
+if (typed = ENV.delete("LAB_TYPED_DIR"))
+  typed = File.expand_path(typed)
+  raise "Expected a generated CLI directory" unless File.file?("#{typed}/steep/cli.rb")
+  commands[:typed] = [{"LAB_TYPED_DIR" => typed}, *commands.fetch(:zruby)]
+end
 bulk = File.join(out, "bulk")
 FileUtils.cp_r(fixture, bulk)
 99.times do |index|
@@ -46,7 +51,7 @@ File.open("#{out}/timings.tsv", "w") do |log|
     baseline = nil
     (0..count).each do |round|
       order = commands.keys
-      order.reverse! if round.odd?
+      order.rotate!(round)
       order.each do |engine|
         start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         stdout, stderr, status = Open3.capture3(*commands.fetch(engine), *args, chdir: dir)
@@ -68,7 +73,13 @@ File.open("#{out}/timings.tsv", "w") do |log|
   if selected.include?(:edit)
     script = File.join(__dir__, "service.rb")
     commands.each do |engine, cmd|
-      args = engine == :cruby ? [*cmd[0...-1], script] : [{"LAB_SCRIPT" => script}, *cmd]
+      args = if engine == :cruby
+               [*cmd[0...-1], script]
+             else
+               env = {"LAB_SCRIPT" => script}
+               env["LAB_TYPED_DIR"] = typed if engine == :typed
+               [env, *commands.fetch(:zruby)]
+             end
       stdout, stderr, status = Open3.capture3(*args, chdir: fixture)
       File.binwrite("#{out}/edit.#{engine}.err", stderr)
       raise "Service failed on #{engine}: #{stderr}" unless status.success? && stderr.empty?

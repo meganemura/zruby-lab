@@ -34,6 +34,36 @@ First-use downloads are outside the timed region.
 It compares diagnostics, logs and status using the normal self-check rules.
 This single observation is less stable than the repeated samples.
 
+## Comparing the annotated CLI
+
+Run `MINIMAL_CLI=1 steep/bin/minimal 26` first. Use the directory printed
+after `Outputs` as `out` in this example. Leave LAB_FAST_LOAD and
+ZRUBY_RELAXED unset. The overlay is specific to the current checkout.
+
+```sh
+LAB_TYPED_DIR="$out/26/cli" SAMPLES=3 steep/bin/bench check edit
+```
+
+This adds a third configuration to the same run. CLI launch order rotates
+each round. The edit benchmark uses one running service per configuration
+and only loads the files required by that service. The annotated overlay
+covers part of Steep and RBS. The ordinary ZRuby run includes existing
+upstream annotations and lab patches.
+
+One Linux x86-64 run with CRuby 3.4.6, patched ReleaseFast ZRuby
+8e0a0dc, Steep 2.2.0 and RBS 4.3.0 gave these medians after warmup.
+The CLI overlay included 88 generated files.
+
+| Case | CRuby | ZRuby | ZRuby with overlay |
+| --- | ---: | ---: | ---: |
+| One-file check | 977.135 ms | 4,369.611 ms | 4,592.087 ms |
+| Edit and recheck | 0.615 ms | 1.905 ms | 2.031 ms |
+
+With three samples per configuration the observed increases of 5% and
+7% are preliminary. The comparison includes differences in file loading
+and generated source as well as contract enforcement. It does not isolate
+the cost of checking a type.
+
 ## Example results
 
 On one x86-64 Linux host using CRuby 3.4.6, ZRuby 8e0a0dc ReleaseFast,
