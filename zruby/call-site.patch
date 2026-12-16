@@ -1,0 +1,14 @@
+--- a/src/frontend/compiler.zig
++++ b/src/frontend/compiler.zig
+@@ -1664,6 +1664,11 @@
+     }
+ 
+     fn compileCallNode(cc: *Compiler, scope: *Scope, node: *const c.pm_call_node_t) !*Insn {
++        // A chained send belongs to the method token, even when its receiver
++        // starts several lines earlier. Nested expressions set their own origin.
++        if (scope.origins != null and node.call_operator_loc.length != 0 and node.message_loc.length != 0) {
++            scope.current_origin = try cc.originOfLocation(node.message_loc);
++        }
+         const method_name = cc.stringFromId(node.*.name);
+ 
+         if (cc.builtin_table) |tbl| {

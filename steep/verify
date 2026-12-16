@@ -21,6 +21,7 @@ for stage in "$@"; do
       steep/bin/compare version
       steep/bin/compare check -e '1 + "s"'
       ;;
+    options) ruby steep/test/options.rb ;;
     commands)
       steep/bin/compare project
       steep/bin/compare annotations
@@ -34,6 +35,6 @@ for stage in "$@"; do
     cli)
       INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_(check_|version|annotations|stats_|ci_jobs|jobs_count|query_|watch|steep_command_option)|^CLI::CheckfileTest#/'
       ;;
-    *) echo "Unknown stage: $stage (quick, commands, core, smoke, files, bundle, cli, daemon, compare-self)" >&2; exit 2 ;;
+    *) echo "Unknown stage: $stage (quick, options, commands, core, smoke, files, bundle, cli, daemon, compare-self)" >&2; exit 2 ;;
   esac
 done

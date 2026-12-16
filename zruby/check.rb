@@ -28,4 +28,13 @@ module LabMissing
 end
 site = Object.new.instance_eval("\n\n\nLabMissing::Example", "Steepfile")
 raise "caller location: #{site}" unless site.path == "Steepfile" && site.lineno == 4
+begin
+  line = __LINE__ + 2
+  Object.new(
+  ).lab_missing_method
+  raise "expected missing method"
+rescue NoMethodError => error
+  actual = error.backtrace_locations.first.lineno
+  raise "chained call at #{actual}, expected #{line}" unless actual == line
+end
 puts "OK"

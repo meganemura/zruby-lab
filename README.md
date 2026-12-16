@@ -43,13 +43,14 @@ Run from the lab root. Start with the quick checks and add stages as needed.
 
 ```sh
 steep/verify
-steep/verify commands files bundle cli
+steep/verify options commands files bundle cli
 CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 ```
 
 | Stage | Coverage |
 | --- | --- |
 | quick | VM regressions, file operations, Psych, RBS, Unicode source locations, union types and CLI output |
+| options | Compare help, command and argument errors, and missing or invalid Steepfiles |
 | commands | Compare project, annotations, CSV stats, validate, GitHub diagnostics and a two-worker check |
 | bundle | Run bundle install --local, bundle exec, the generated bin/steep and upstream binstub tests |
 | daemon | Run upstream DaemonTest with the CRuby test driver and ZRuby CLI |
@@ -82,6 +83,14 @@ the machine-specific prefix of the RBS core path. The two-worker check in
 `commands` compares counts of progress dots and failures, allowing their
 order to vary. The diagnostics themselves are compared byte for byte.
 Smoke comparisons include the random success emoji.
+
+The options stage checks each exit code against an expected value (0, 1
+or 2). It compares stdout verbatim. For stderr it normalizes the missing
+configuration timestamp, installation paths, the executable's top-level
+frame label and runtime locations for builtins and OptionParser. It keeps
+exception messages, frame order, method labels and the Ruby source lines
+in Steep and the user's Steepfile. Raw streams remain under `.work/`.
+
 Self-check normalizes Prism installation paths, logger timestamps and
 process IDs. It validates the four possible success emoji before comparing
 the remaining text. With no extra arguments it requires both engines to
@@ -142,6 +151,12 @@ while 4.1.0.beta3 excludes itself. Both lockfiles listed 24 gem names.
 
 - Dispatch native extension calls with six to eight arguments. RBS uses
   these arities for method and type parsing.
+- Attribute chained calls to the method token in ZRuby's compiler.
+  For an older lab checkout apply `zruby/call-site.patch` to the ZRuby
+  sources and rebuild before running the quick and options stages.
+- Apply OptionParser's error trace filter on read in the direct CLI.
+  ZRuby bypasses the overridden setter when raising an exception.
+  The adapter also removes leading VM frames for catch and Method#to_proc.
 - Resolve included constants before falling back to Object, retain caller
   locations during qualified constant lookup, and provide ENV.to_hash.
 - Build Psych and RBS against ZRuby. Bind RBS symbols locally to avoid the
