@@ -5,7 +5,7 @@ and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
 
 ```sh
 steep/verify minimal
-steep/bin/minimal 1 3 8 13 14 15 16 17
+steep/bin/minimal 18 19 20
 BENCH=1 steep/bin/minimal 6
 ```
 
@@ -19,15 +19,7 @@ stages. The full runner remains independent.
 | 2 | Union | 8 | 42 |
 | 3 | Intersection | 9 | 52 |
 | 4 | Boolean, literal and variable | 12 | 75 |
-| 13 | Interface type parameters and RBS-backed inheritance | 37 | 612 |
-| 14 | Type variable variance and constraint solving | 38 | 620 |
-| 15 | Ruby method parameters and method subtyping | 39 | 646 |
-| 16 | Parameter diagnostics and source locations | 41 | 658 |
-| 17 | Call arguments and diagnostic failure paths | 43 | 730 |
 | 5 | Tuple and record | 14 | 96 |
-| 15 | Ruby method parameters and method subtyping | 39 | 646 |
-| 16 | Parameter diagnostics and source locations | 41 | 658 |
-| 17 | Call arguments and diagnostic failure paths | 43 | 730 |
 | 6 | Instance, class, self and substitution | 18 | 130 |
 | 7 | RBS namespace and type name, Steep named types | 21 | 183 |
 | 8 | Built-in types | 22 | 196 |
@@ -40,8 +32,11 @@ stages. The full runner remains independent.
 | 15 | Ruby method parameters and method subtyping | 39 | 646 |
 | 16 | Parameter diagnostics and source locations | 41 | 658 |
 | 17 | Call arguments and diagnostic failure paths | 43 | 730 |
+| 18 | Local and constant environments | 47 | 792 |
+| 19 | Steep source parser, typing and branch refinement | 56 | 943 |
+| 20 | Full TypeConstruction source and method body inference | 62 | 1,117 |
 
-The last stage includes 694 definitions from Steep and 36 from RBS.
+The last stage includes 1,081 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
 by type variable bounds.
@@ -60,7 +55,7 @@ substitution through a generic superclass. Compare verdicts and failure
 paths across engines. Four type parameters also round-trip through the
 Steep factory with their names and variances intact.
 
-Stages 13–17 load the RBS 4.3.0 library and its native extension. ZRuby
+Stages 13–20 load the RBS 4.3.0 library and its native extension. ZRuby
 uses the pinned dependencies and boot adapters from the lab setup. The
 counts above cover the generated files only. Both RBS namespace and type
 name sources must come from the generated tree exactly once. The rest
@@ -97,6 +92,32 @@ use the declared reader types. For diagnostic subclasses, ZRuby requires the
 same storage type for @node as in Base, so their generated reader contracts
 also allow nil. The upstream InsufficientKeywordArguments readers method_name
 and method_type have no matching RBS or assigned value here and use nil.
+
+Stage 18 checks constant lookup, reassignment and joining environments
+where a local has two possible types or exists in only one branch.
+Stages 18 and 19 extract only SPECIAL_LVAR_NAMES from TypeConstruction.
+Stage 19 parses a method through Steep::Source with Prism, seeds the
+parameter as Integer or nil and verifies that LogicTypeInterpreter
+narrows the variable independently in both branches.
+
+Stage 20 loads the entire TypeConstruction file. The harness supplies
+an Integer receiver, a boolean parameter and a small RBS environment
+with a synthetic Integer#convert(Integer) returning String. Steep
+synthesizes each of 11 parsed method bodies, including the argument
+expressions. Three must report Ruby::ArgumentTypeMismatch on the
+offending variable. Guarding an optional integer with `if x` makes
+the call valid. Only the selected diagnostic classes are present.
+This stage does not infer the surrounding method declaration or run
+a project-wide check.
+
+The generator also handles Class.new and Struct.new blocks assigned
+to constants, and module functions. It uses local String signatures
+for missing inspect and method name formatting declarations, nil for
+the unused Typing#contexts reader and inherited or interface signatures
+for TypeEnvBuilder commands. The generated AnnotationParser::SyntaxError
+constructor and Collection#var_type allow optional keyword combinations
+beyond the upstream overloads. Within one build, identical file paths
+and source text reuse the annotation pass across stages.
 
 Shape#to_s has a local String return signature. MethodType#+ takes the
 signature of unify_overload, which it delegates to. Builder::Config#initialize

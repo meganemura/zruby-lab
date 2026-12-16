@@ -20,6 +20,11 @@ for n in "${stages[@]}"; do
     if [[ $engine == cruby ]]; then cmd=(ruby -I"$dir/plain"); fi
     if ((n >= 13)) && [[ $engine != cruby ]]; then
       libs="$lab/.work/native"
+      if ((n >= 19)); then
+        mkdir -p "$dir/adapter"
+        ln -sfn "$lab/.work/overlay/lib/prism" "$dir/adapter/prism"
+        libs="$dir/adapter:$libs"
+      fi
       while read -r _ gem; do
         case "$gem" in
           ast-*|parser-*|racc-*) if ((n >= 15)); then libs="$libs:$lab/.work/gems/${gem%.gem}/lib"; fi ;;

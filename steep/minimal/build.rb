@@ -21,7 +21,11 @@ LAYERS = [
   %w[subtyping/variable_variance],
   %w[type_inference/method_params],
   %w[diagnostic/helper diagnostic/ruby],
-  %w[steep/equatable type_inference/send_args]
+  %w[steep/equatable type_inference/send_args],
+  %w[steep/node_helper steep/type_construction type_inference/constant_env type_inference/type_env],
+  %w[steep/module_helper ast/annotation steep/annotation_parser steep/source type_inference/method_call
+     index/source_index type_inference/context steep/typing type_inference/logic_type_interpreter],
+  %w[ast/node/type_application ast/node/type_assertion steep/annotations_helper steep/method_name ast/annotation/collection type_inference/type_env_builder]
 ]
 
 def collect(members, scope, signatures, imports)
@@ -65,6 +69,19 @@ class Annotate < Prism::Visitor
   end
   alias visit_module_node visit_class_node
 
+  # MethodCall declares named classes with Class.new and Struct.new blocks.
+  def visit_constant_write_node(node)
+    value = node.value
+    value = value.value if value.is_a?(Prism::LocalVariableWriteNode)
+    if value.is_a?(Prism::CallNode) && value.name == :new && %w[Class Struct].include?(value.receiver&.slice) && value.block
+      @scope.push(node.name.to_s)
+      visit(value.block)
+      @scope.pop
+    else
+      super
+    end
+  end
+
   def visit_def_node(node)
     insert(node, node.receiver ? :singleton : :instance, node.name)
     @count += 1
@@ -91,10 +108,14 @@ class Annotate < Prism::Visitor
   end
 
   def insert(node, kind, name)
-    signatures = @signatures.fetch([@scope, kind, name])
+    signatures = @signatures.fetch([@scope, kind, name]) { @signatures.fetch([@scope, :singleton_instance, name]) }
     # Use the implementation keyword defaults where overloads require different groups.
     if @scope == %w[Steep Interface Builder Config] && name == :initialize
       signatures = ["(self_type: AST::Types::t?, ?class_type: AST::Types::t?, ?instance_type: AST::Types::t?, variable_bounds: Hash[Symbol, AST::Types::t?]) -> void"]
+    elsif @scope == %w[Steep AST Annotation Collection] && name == :var_type
+      signatures = ["(?lvar: Symbol?, ?ivar: Symbol?, ?const: RBS::TypeName?) -> Types::t?"]
+    elsif @scope == %w[Steep AnnotationParser SyntaxError] && name == :initialize
+      signatures = ["(source: String, location: RBS::Location[untyped, untyped], ?exn: Exception?, ?message: String?) -> void"]
     elsif @scope == %w[Steep Subtyping Constraints] && name == :solution
       signatures = ["(Check checker, ?variance: VariableVariance?, variables: Enumerable[AST::Types::variable], ?self_type: AST::Types::t?, ?instance_type: AST::Types::t?, ?class_type: AST::Types::t?, ?context: Context?) -> Interface::Substitution"]
     end
@@ -108,7 +129,7 @@ end
 
 # Keep just the diagnostic classes used by MethodParams and SendArgs, without the
 # registry, severity configuration or unrelated diagnostic dependencies.
-def parameter_diagnostics(src, calls:)
+def parameter_diagnostics(src, calls:, construction:)
   body = Prism.parse(src).value.statements
   %w[Steep Diagnostic Ruby].each do |name|
     body = body.body.grep(Prism::ModuleNode).find { |mod| mod.name.to_s == name }.body
@@ -118,6 +139,7 @@ def parameter_diagnostics(src, calls:)
     names += %w[ResultPrinter ArgumentTypeMismatch UnexpectedPositionalArgument
                 InsufficientPositionalArguments UnexpectedKeywordArgument InsufficientKeywordArguments]
   end
+  names += %w[UnexpectedBlockGiven RequiredBlockMissing] if construction
   members = body.body.select do |node|
     (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && names.include?(node.name.to_s)
   end
@@ -126,12 +148,56 @@ def parameter_diagnostics(src, calls:)
   (["module Steep", "  module Diagnostic", "    module Ruby"] + parts + ["    end", "  end", "end"]).join("\n") + "\n"
 end
 
-def build(upstream, out, level)
+def annotate(path, src, sig)
+  buffer = RBS::Buffer.new(name: sig, content: File.read(sig))
+  _, directives, decls = RBS::Parser.parse_signature(buffer)
+  imports = RBS::Environment::UseMap.new(table: RBS::Environment::UseMap::Table.new)
+  directives.grep(RBS::AST::Directives::Use).each do |use|
+    use.clauses.each { |clause| imports.build_map(clause) }
+  end
+  signatures = {}
+  collect(decls, [], signatures, imports)
+  # No signature for this JSON hook in the pinned RBS gem.
+  signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?untyped state) -> String"] if path == "rbs/type_name"
+  signatures[[%w[Steep Interface Shape], :instance, :to_s]] ||= ["() -> String"] if path == "steep/interface/shape"
+  signatures[[%w[Steep Interface MethodType], :instance, :+]] ||= signatures.fetch([%w[Steep Interface MethodType], :instance, :unify_overload]) if path == "steep/interface/method_type"
+  signatures[[%w[Steep TypeInference Context], :instance, :inspect]] ||= ["() -> String"] if path == "steep/type_inference/context"
+  signatures[[%w[Steep TypeInference TypeEnv], :instance, :inspect]] ||= ["() -> String"] if path == "steep/type_inference/type_env"
+  signatures[[%w[Steep Typing], :reader, :contexts]] ||= ["nil"] if path == "steep/typing"
+  if path == "steep/method_name"
+    %w[InstanceMethodName SingletonMethodName].each do |name|
+      signatures[[["Steep", name], :instance, :to_s]] ||= ["() -> String"]
+    end
+  end
+  if path == "steep/type_inference/type_env_builder"
+    scope = %w[Steep TypeInference TypeEnvBuilder Command]
+    signatures[[scope + ["ImportLocalVariableAnnotations"], :instance, :initialize]] ||=
+      signatures.fetch([scope + ["AnnotationsBase"], :instance, :initialize])
+    %w[ImportLocalVariableAnnotations ImportInstanceVariableAnnotations ImportGlobalDeclarations
+       ImportInstanceVariableDefinition ImportConstantAnnotations].each do |name|
+      signatures[[scope + [name], :instance, :call]] ||= ["(TypeEnv) -> TypeEnv"]
+    end
+  end
+  # These upstream readers have no assignment or corresponding signature.
+  if path == "steep/diagnostic/ruby"
+    %i[method_name method_type].each do |reader|
+      signatures[[%w[Steep Diagnostic Ruby InsufficientKeywordArguments], :reader, reader]] ||= ["nil"]
+    end
+  end
+  lines = src.lines
+  visitor = Annotate.new(lines, signatures)
+  tree = Prism.parse(src)
+  abort "Invalid Ruby in #{path}" unless tree.success?
+  visitor.visit(tree.value)
+  [lines.join, visitor.count]
+end
 
+def build(upstream, out, level, cache)
   files = LAYERS.take(level).flatten.map do |name|
     next name if name.start_with?("rbs/", "steep/")
     name.include?("/") ? "steep/#{name}" : "steep/ast/types/#{name}"
   end
+  files << files.delete("steep/type_construction") if level >= 20
   total = 0
   files.each do |path|
     if path.start_with?("rbs/")
@@ -142,32 +208,18 @@ def build(upstream, out, level)
       sig = "#{root}/sig/#{path}.rbs"
     end
     src = File.read("#{root}/lib/#{path}.rb")
-    src = parameter_diagnostics(src, calls: files.include?("steep/type_inference/send_args")) if path == "steep/diagnostic/ruby"
-    buffer = RBS::Buffer.new(name: sig, content: File.read(sig))
-    _, directives, decls = RBS::Parser.parse_signature(buffer)
-    imports = RBS::Environment::UseMap.new(table: RBS::Environment::UseMap::Table.new)
-    directives.grep(RBS::AST::Directives::Use).each do |use|
-      use.clauses.each { |clause| imports.build_map(clause) }
+    if path == "steep/type_construction" && level < 20
+      names = src.lines.find { |line| line.start_with?("    SPECIAL_LVAR_NAMES = ") } or raise
+      src = "module Steep\n  class TypeConstruction\n#{names}  end\nend\n"
     end
-    signatures = {}
-    collect(decls, [], signatures, imports)
-    # No signature for this JSON hook in the pinned RBS gem.
-    signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?untyped state) -> String"] if path == "rbs/type_name"
-    signatures[[%w[Steep Interface Shape], :instance, :to_s]] ||= ["() -> String"] if path == "steep/interface/shape"
-    signatures[[%w[Steep Interface MethodType], :instance, :+]] ||= signatures.fetch([%w[Steep Interface MethodType], :instance, :unify_overload]) if path == "steep/interface/method_type"
-    # These upstream readers have no assignment or corresponding signature.
     if path == "steep/diagnostic/ruby"
-      %i[method_name method_type].each do |reader|
-        signatures[[%w[Steep Diagnostic Ruby InsufficientKeywordArguments], :reader, reader]] ||= ["nil"]
-      end
+      src = parameter_diagnostics(src, calls: files.include?("steep/type_inference/send_args"), construction: level >= 20)
     end
-    lines = src.lines
-    visitor = Annotate.new(lines, signatures)
-    tree = Prism.parse(src)
-    abort "Invalid Ruby in #{path}" unless tree.success?
-    visitor.visit(tree.value)
-    total += visitor.count
-    {"plain" => src, "typed" => lines.join}.each do |mode, source|
+    # A stage may select a different slice of the same file. Reuse only
+    # identical inputs within this build, keeping generated files separate.
+    typed, count = cache[[path, src]] ||= annotate(path, src, sig)
+    total += count
+    {"plain" => src, "typed" => typed}.each do |mode, source|
       file = "#{out}/#{mode}/#{path}.rb"
       FileUtils.mkdir_p(File.dirname(file))
       File.write(file, source)
@@ -185,4 +237,5 @@ unless (stages - valid).empty?
   exit 2
 end
 File.write("#{out}/stages", stages.join("\n") + "\n")
-stages.each { |stage| build(upstream, "#{out}/#{stage}", stage.to_i) }
+cache = {}
+stages.each { |stage| build(upstream, "#{out}/#{stage}", stage.to_i, cache) }

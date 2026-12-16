@@ -1,5 +1,13 @@
 require "set"
 files = File.readlines(ARGV.fetch(0), chomp: true)
+if files.include?("steep/source")
+  if RUBY_ENGINE == "ruby"
+    $LOAD_PATH.unshift File.join(Gem::Specification.find_by_name("prism", "2.3.0").full_gem_path, "lib")
+    gem "parser", "3.3.14.0"
+  end
+  require "parser/ruby33"
+  require "prism"
+end
 files.each { |path| require path }
 t = Steep::AST::Types
 # Negative control in a separate process. A fatal contract error is not
@@ -134,6 +142,7 @@ if defined?(Steep::Subtyping::Check)
       yield
     end
     def self.debug(*_args) = nil
+    def self.log_error(error) = raise(error)
   end
 
   class RootNames < Steep::AST::Types::Factory

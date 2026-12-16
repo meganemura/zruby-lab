@@ -15,7 +15,12 @@ source = <<~RBS
   end
   class Object < BasicObject
   end
+  class Module < Object
+  end
+  class Class < Module
+  end
   class Integer < Object
+    def convert: (Integer) -> String
   end
   class String < Object
   end
@@ -119,4 +124,9 @@ end
 if defined?(Steep::TypeInference::MethodParams)
   require_relative "methods"
   MethodChecks.run(factory, checker)
+end
+
+if defined?(Steep::TypeInference::TypeEnv)
+  require_relative "flow"
+  FlowChecks.run(factory, checker)
 end
