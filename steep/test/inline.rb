@@ -97,3 +97,18 @@ File.write(file, <<~SOURCE)
   items << {message: 42}
 SOURCE
 runner.compare(:nested, [[path, 2, 9, 22, "Ruby::ArgumentTypeMismatch"]])
+
+# Mutate the same hash through the array. Only the local binding differs.
+row = <<~SOURCE
+  items = [] #: Array[Hash[Symbol, String]]
+  row = {message: "ok"}
+  items << row
+  items.fetch(0)[:message] = 42
+SOURCE
+mutation = [[path, 4, 27, 29, "Ruby::ArgumentTypeMismatch"]]
+File.write(file, row)
+runner.compare(:outer_only, mutation)
+
+File.write(file, row.sub('row = {message: "ok"}', '\0 #: Hash[Symbol, String]'))
+runner.compare(:bound_row, mutation)
+execute.call(:bound_row, "expected String, got Integer")

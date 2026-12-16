@@ -263,8 +263,8 @@ with ZRuby. These runs check enforcement independently of Steep's static
 diagnostics. The combined case checks both diagnostics with Steep and
 makes no assumption about which error ZRuby would report first.
 
-Three additional collection cases cover valid stores, four independent
-type mismatches and a nested hash. Steep reports all four mismatches in
+Five collection cases cover valid stores, four independent type mismatches,
+a nested hash and two mutations through an array. Steep reports all four mismatches in
 one run. The ZRuby probes isolate each invalid store in its own process
 to check array elements, hash keys, hash values and a union element type.
 
@@ -280,6 +280,26 @@ The patched 8e0a0dc ZRuby build ran this file directly with exit 0.
 Assigning the same integer to a directly annotated `Hash[Symbol, String]`
 raised a fatal type error. The nested test asserts only the Steep result
 so that deeper runtime checks can be added independently.
+
+For a later mutation, bind the hash itself when creating it.
+
+```ruby
+items = [] #: Array[Hash[Symbol, String]]
+row = {message: "ok"} #: Hash[Symbol, String]
+items << row
+items.fetch(0)[:message] = 42
+```
+
+Steep reports the same argument error on line 4 with or without the
+comment on line 2. On the patched 8e0a0dc build, direct execution failed
+on line 4 only with the comment. The test requires that failure for the
+explicitly typed hash. It does not require the other version to pass.
+
+At that revision the [RBS reader](https://github.com/tenderlove/zruby/blob/8e0a0dc/src/frontend/rbs.zig#L733-L749)
+uses the class name for each direct type argument without descending into
+its arguments. The [array store](https://github.com/tenderlove/zruby/blob/8e0a0dc/src/array.zig#L479-L484)
+therefore checks that the value is a hash. The [runtime check](https://github.com/tenderlove/zruby/blob/8e0a0dc/src/shape.zig#L1237-L1239)
+has no nested key or value types to apply to that hash.
 
 The `inline` and `groups` stages share a [runner](../test/check_project.rb)
 that checks the file, line, start and end columns and diagnostic code against
