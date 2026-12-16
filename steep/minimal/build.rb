@@ -197,6 +197,16 @@ def annotate(path, src, sig)
   end
   signatures = {}
   collect(decls, [], signatures, imports)
+  if path == "steep"
+    # The RBS accessor is implemented as two explicit singleton methods.
+    signatures[[%w[Steep], :singleton, :log_output]] = ["() -> (IO | String)"]
+    signatures[[%w[Steep], :singleton, :log_output=]] = ["(IO | String) -> (IO | String)"]
+  elsif path == "steep/tagged_logging"
+    # initialize(...) forwards to Logger. Steep supplies an IO or a path.
+    signatures[[%w[Steep TaggedLogging], :instance, :initialize]] = [
+      "(*IO | String | Numeric | nil, **String | Symbol | Integer | bool | nil | Logger::_Formatter) -> void"
+    ]
+  end
   # The upstream Steepfile passes the collection path as a String.
   if path == "steep/project/dsl"
     signatures[[%w[Steep Project DSL LibraryOptions], :instance, :collection_config]] = ["(Pathname | String) -> void"]
@@ -372,6 +382,7 @@ def build_cli(upstream, dir)
   dest = File.join(dir, "cli")
   FileUtils.cp_r("#{dir}/typed/.", dest)
   extra = %w[
+    tagged_logging drivers/watch
     daemon daemon/configuration daemon/server cli drivers/check drivers/utils/driver_helper path_helper located_value thread_waiter
     type_inference/block_params type_inference/multiple_assignment type_inference/case_when locator
     services/stats_calculator server/custom_methods server/work_done_progress server/delay_queue
@@ -381,11 +392,12 @@ def build_cli(upstream, dir)
     drivers/utils/jobs_option drivers/checkfile drivers/stats drivers/annotations drivers/print_project
     drivers/init drivers/vendor drivers/worker drivers/start_server drivers/stop_server drivers/query
   ].map { |name| "steep/#{name}" }
+  extra << "steep"
   total = extra.sum do |path|
     file = "#{dest}/#{path}.rb"
     FileUtils.mkdir_p(File.dirname(file))
-    # Preserve the runner’s existing check driver compatibility patch.
-    root = path == "steep/drivers/check" ? ".work/overlay" : upstream
+    # Preserve the runner’s startup and check driver patches.
+    root = %w[steep steep/drivers/check].include?(path) ? ".work/overlay" : upstream
     src = File.read("#{root}/lib/#{path}.rb")
     typed, count, origins = annotate(path, src, "#{upstream}/sig/#{path}.rbs")
     save_origins(dir, path, origins)

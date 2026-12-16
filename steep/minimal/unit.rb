@@ -5,7 +5,7 @@ source, dest = ARGV
 FileUtils.cp_r("#{source}/.", dest)
 
 def adjust(root, path, substitutions)
-  file = "#{root}/steep/#{path}.rb"
+  file = path == "steep" ? "#{root}/steep.rb" : "#{root}/steep/#{path}.rb"
   text = File.read(file)
   substitutions.each do |from, to|
     changed = false
@@ -18,6 +18,14 @@ def adjust(root, path, substitutions)
   File.write(file, text)
 end
 
+# DriverHelperTest redirects both loggers to a StringIO.
+adjust(dest, "steep", {
+  "IO | String" => "IO | String | StringIO",
+  "(IO output," => "(IO | StringIO output,"
+})
+adjust(dest, "tagged_logging", {
+  "*IO | String" => "*IO | StringIO | String"
+})
 adjust(dest, "type_inference/context", {
   "module_context: ModuleContext," => "module_context: ModuleContext?,",
   "#: ModuleContext\n" => "#: ModuleContext?\n",

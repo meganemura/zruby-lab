@@ -171,11 +171,21 @@ GitHub Actions annotations with colors disabled. No server is started.
 
 Set `MINIMAL_CLI=1` with stage 26 to run the full Steep executable
 on CRuby, ordinary lab ZRuby and ZRuby with an annotated overlay.
-The overlay adds 43 files covering the CLI, drivers, type inference,
+The overlay adds 46 files covering startup, logging, the CLI, drivers, type inference,
 worker launchers, target selection, the master, type check workers and
 the daemon configuration and server.
-Together with the subset this gives 127 files and 2,014 annotated method
+Together with the subset this gives 130 files and 2,039 annotated method
 definitions. Remaining dependencies load from the normal lab setup.
+
+The CLI contract probe writes the paths of Steep files loaded from the
+ordinary lab libraries to `26/remaining.txt`. At startup on 212eb6f this
+lists 14 editor integration files. Later lazy loads are outside this count.
+
+The generator keeps the startup patch for Listen and Concurrent. It expands
+the log_output accessor into getter and setter signatures. TaggedLogging
+forwards arguments to Logger via `...`, so the generated constructor uses
+rest types for the lab's calls. These unions lose the association between
+individual positions or keyword names and their types.
 
 The generator preserves the lab's Check patch and types its unused targets
 reader as nil. It resolves wildcard imports for transport and service
@@ -251,7 +261,7 @@ Group path enumeration allows an explicit false value for
 
 Core tests use a separate copy under `26/unit`. Several upstream tests
 pass partial objects that violate production signatures. The generator
-in [unit.rb](unit.rb) adjusts only annotation comments in 14 of the 127 files in this copy.
+in [unit.rb](unit.rb) adjusts only annotation comments in 16 of the 130 files in this copy.
 Examples include missing worker streams and progress reporters,
 StringIO output, a nil typing context, symbol keys for AST nodes,
 and a missing node when consuming parameters from `foo()`. A missing annotation

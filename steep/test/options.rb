@@ -30,7 +30,7 @@ def normalize(stderr, status, work)
   origins = {}
   stderr.lines.map do |line|
     if (root = ENV["LAB_TYPED_DIR"])
-      line = line.sub(%r{^  #{Regexp.escape(root)}/(steep/[a-z0-9_/]+\.rb):(\d+):}) do
+      line = line.sub(%r{^  #{Regexp.escape(root)}/(steep(?:/[a-z0-9_/]+)?\.rb):(\d+):}) do
         path, number = $1, Integer($2)
         map = origins[path] ||= File.readlines("#{root}/../origins/#{path}", chomp: true)
         "  lib/#{path}:#{map.fetch(number - 1)}:"

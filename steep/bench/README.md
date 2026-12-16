@@ -64,6 +64,19 @@ With three samples per configuration the observed increases of 5% and
 and generated source as well as contract enforcement. It does not isolate
 the cost of checking a type.
 
+With the 130-file overlay (2,039 annotated method definitions), another
+run on Steep 212eb6f gave the following medians over three samples after
+warmup. Compare engines within the same run.
+
+| Case | CRuby | ZRuby | ZRuby with overlay |
+| --- | ---: | ---: | ---: |
+| One-file check | 997.821 ms | 4,452.516 ms | 4,361.400 ms |
+| Edit and recheck | 0.587 ms | 1.972 ms | 2.049 ms |
+
+The annotated checker took 0.98 times the ordinary ZRuby time for a fresh
+check and 1.04 times for an edit. These small changes in opposite directions
+provide no clear evidence of a speedup from adding annotations.
+
 ## Example results
 
 On one x86-64 Linux host using CRuby 3.4.6, ZRuby 8e0a0dc ReleaseFast,
