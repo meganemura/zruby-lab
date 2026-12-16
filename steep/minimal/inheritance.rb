@@ -44,6 +44,9 @@ source = <<~RBS
   end
   class Wrapped[T] < Box[T]
   end
+  class Formatter < Object
+    def format: (Integer) -> String
+  end
   class Other < Object
   end
 RBS

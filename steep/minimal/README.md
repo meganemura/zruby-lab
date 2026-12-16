@@ -5,7 +5,7 @@ and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
 
 ```sh
 steep/verify minimal
-steep/bin/minimal 18 19 20
+steep/bin/minimal 18 19 20 21
 BENCH=1 steep/bin/minimal 6
 ```
 
@@ -35,8 +35,9 @@ stages. The full runner remains independent.
 | 18 | Local and constant environments | 47 | 792 |
 | 19 | Steep source parser, typing and branch refinement | 56 | 943 |
 | 20 | Full TypeConstruction source and method body inference | 62 | 1,117 |
+| 21 | Class definitions, return types and ignore comments | 65 | 1,167 |
 
-The last stage includes 1,081 definitions from Steep and 36 from RBS.
+The last stage includes 1,131 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
 by type variable bounds.
@@ -55,7 +56,7 @@ substitution through a generic superclass. Compare verdicts and failure
 paths across engines. Four type parameters also round-trip through the
 Steep factory with their names and variances intact.
 
-Stages 13–20 load the RBS 4.3.0 library and its native extension. ZRuby
+Stages 13–21 load the RBS 4.3.0 library and its native extension. ZRuby
 uses the pinned dependencies and boot adapters from the lab setup. The
 counts above cover the generated files only. Both RBS namespace and type
 name sources must come from the generated tree exactly once. The rest
@@ -109,6 +110,16 @@ offending variable. Guarding an optional integer with `if x` makes
 the call valid. Only the selected diagnostic classes are present.
 This stage does not infer the surrounding method declaration or run
 a project-wide check.
+
+Stage 21 checks 12 complete Ruby class snippets through
+`TypeCheckService.type_check` using a small in-memory RBS environment.
+Steep builds the top-level context and resolves the method signature
+`Formatter#format: (Integer) -> String`. The tests inspect the inferred
+parameter type and source index, distinguish implicit and explicit returns,
+and cover undeclared, missing and wrong-arity methods plus an endless
+definition. Compare raw errors with `SourceFile#diagnostics` after applying
+matching, mismatched, redundant and range-based ignore comments. This stage
+uses a prebuilt signature environment and does not load a Steepfile.
 
 The generator also handles Class.new and Struct.new blocks assigned
 to constants, and module functions. It uses local String signatures

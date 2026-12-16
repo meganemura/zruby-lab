@@ -31,6 +31,7 @@ module FlowChecks
     raise unless truthy.env[yes.children.last] == integer && falsy.env[no.children.last] == Steep::AST::Builtin.nil_type
     puts [truthy.type.to_s, falsy.type.to_s].inspect
     synthesize(factory, checker, context_for(base, integer)) if defined?(Steep::TypeConstruction::Pair)
+    declarations(factory, checker, resolver) if defined?(Steep::Services::TypeCheckService)
   end
 
   def self.context_for(env, receiver)
@@ -77,5 +78,72 @@ module FlowChecks
       raise "#{code}: #{pair.type}" unless pair.type.to_s == expected
       puts [code, pair.type.to_s].inspect
     end
+  end
+
+  def self.declarations(factory, checker, resolver)
+    [
+      ['"ok"', nil],
+      ["value", "MethodBodyTypeMismatch"],
+      ["return value", "ReturnTypeMismatch"],
+      ["value.convert(value)", nil],
+      ["value", "MethodBodyTypeMismatch", "MethodBodyTypeMismatch"],
+      ["value", "MethodBodyTypeMismatch", "ReturnTypeMismatch"],
+      ['"ok"', nil, "MethodBodyTypeMismatch"],
+      ["return value", "ReturnTypeMismatch", :range],
+      ["value", "MethodBodyTypeMismatch", :unclosed]
+    ].each do |body, code, ignore|
+      comment = ignore.is_a?(String) ? " # steep:ignore #{ignore}" : ""
+      lines = ["class Formatter", "  def format(value)#{comment}"]
+      lines << "    # steep:ignore:start" if [:range, :unclosed].include?(ignore)
+      lines << "    #{body}"
+      lines << "    # steep:ignore:end" if ignore == :range
+      text = (lines + ["  end", "end"]).join("\n") + "\n"
+      file = check_file(text, factory, checker, resolver)
+      typing = file.typing
+      method = file.node.children.last
+      entry = typing.source_index.method_index.fetch(MethodName("::Formatter#format"))
+      raise unless entry.definitions.include?(method)
+      argument = method.children[1].children.first
+      raise unless typing.type_of(node: argument).to_s == "::Integer"
+
+      raw = code ? ["Ruby::#{code}"] : []
+      raise body unless typing.errors.map(&:diagnostic_code) == raw
+      if code
+        error = typing.errors.first
+        raise body unless error.actual.to_s == "::Integer" && error.expected.to_s == "::String"
+        span = code == "ReturnTypeMismatch" ? "return value" : "format"
+        raise body unless error.location.source == span && error.location.begin_pos == text.index(span)
+      end
+      visible = case ignore
+                when nil then raw
+                when :range then []
+                when :unclosed then raw + ["Ruby::InvalidIgnoreComment"]
+                else ignore == code ? [] : raw + ["Ruby::RedundantIgnoreComment"]
+                end
+      diagnostics = file.diagnostics
+      raise body unless diagnostics.map(&:diagnostic_code) == visible
+      puts [body, ignore, typing.errors.map(&:full_message),
+            diagnostics.map { |d| [d.diagnostic_code, d.full_message, d.location.source] }].inspect
+    end
+
+    [
+      ["class Formatter; def other; 1; end; end", %w[UndeclaredMethodDefinition MethodDefinitionMissing]],
+      ["class Formatter; def format; \"ok\"; end; end", %w[MethodArityMismatch]],
+      ["class Formatter; def format(value) = value.convert(value); end", []]
+    ].each do |text, codes|
+      file = check_file(text, factory, checker, resolver)
+      errors = file.diagnostics
+      expected = codes.map { |code| "Ruby::#{code}" }
+      raise errors.map(&:full_message).inspect unless errors.map(&:diagnostic_code) == expected
+      puts [text, errors.map { |d| [d.diagnostic_code, d.location.source, d.full_message] }].inspect
+    end
+  end
+
+  def self.check_file(text, factory, checker, resolver)
+    service = Steep::Services::TypeCheckService
+    source = Steep::Source.parse(text, path: Pathname("formatter.rb"), factory: factory)
+    typing = service.type_check(source: source, subtyping: checker, constant_resolver: resolver, cursor: nil)
+    ignores = Steep::Source::IgnoreRanges.new(ignores: source.ignores)
+    service::SourceFile.with_typing(path: source.path, content: text, node: source.node, typing: typing, ignores: ignores)
   end
 end

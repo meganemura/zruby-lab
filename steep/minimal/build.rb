@@ -25,7 +25,8 @@ LAYERS = [
   %w[steep/node_helper steep/type_construction type_inference/constant_env type_inference/type_env],
   %w[steep/module_helper ast/annotation steep/annotation_parser steep/source type_inference/method_call
      index/source_index type_inference/context steep/typing type_inference/logic_type_interpreter],
-  %w[ast/node/type_application ast/node/type_assertion steep/annotations_helper steep/method_name ast/annotation/collection type_inference/type_env_builder]
+  %w[ast/node/type_application ast/node/type_assertion steep/annotations_helper steep/method_name ast/annotation/collection type_inference/type_env_builder],
+  %w[ast/ignore source/ignore_ranges services/type_check_service]
 ]
 
 def collect(members, scope, signatures, imports)
@@ -127,19 +128,21 @@ class Annotate < Prism::Visitor
   end
 end
 
-# Keep just the diagnostic classes used by MethodParams and SendArgs, without the
+# Keep just the diagnostic classes used by this stage, without the
 # registry, severity configuration or unrelated diagnostic dependencies.
-def parameter_diagnostics(src, calls:, construction:)
+def selected_diagnostics(src, level)
   body = Prism.parse(src).value.statements
   %w[Steep Diagnostic Ruby].each do |name|
     body = body.body.grep(Prism::ModuleNode).find { |mod| mod.name.to_s == name }.body
   end
   names = %w[Base MethodArityMismatch MethodParameterMismatch DifferentMethodParameterKind]
-  if calls
+  if level >= 17
     names += %w[ResultPrinter ArgumentTypeMismatch UnexpectedPositionalArgument
                 InsufficientPositionalArguments UnexpectedKeywordArgument InsufficientKeywordArguments]
   end
-  names += %w[UnexpectedBlockGiven RequiredBlockMissing] if construction
+  names += %w[UnexpectedBlockGiven RequiredBlockMissing] if level >= 20
+  names += %w[MethodBodyTypeMismatch ReturnTypeMismatch UndeclaredMethodDefinition MethodDefinitionMissing
+              RedundantIgnoreComment InvalidIgnoreComment] if level >= 21
   members = body.body.select do |node|
     (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && names.include?(node.name.to_s)
   end
@@ -178,8 +181,11 @@ def annotate(path, src, sig)
       signatures[[scope + [name], :instance, :call]] ||= ["(TypeEnv) -> TypeEnv"]
     end
   end
-  # These upstream readers have no assignment or corresponding signature.
   if path == "steep/diagnostic/ruby"
+    scope = %w[Steep Diagnostic Ruby]
+    signatures[[scope + ["InvalidIgnoreComment"], :instance, :header_line]] ||=
+      signatures.fetch([scope + ["Base"], :instance, :header_line])
+    # These upstream readers have no assignment or corresponding signature.
     %i[method_name method_type].each do |reader|
       signatures[[%w[Steep Diagnostic Ruby InsufficientKeywordArguments], :reader, reader]] ||= ["nil"]
     end
@@ -213,7 +219,7 @@ def build(upstream, out, level, cache)
       src = "module Steep\n  class TypeConstruction\n#{names}  end\nend\n"
     end
     if path == "steep/diagnostic/ruby"
-      src = parameter_diagnostics(src, calls: files.include?("steep/type_inference/send_args"), construction: level >= 20)
+      src = selected_diagnostics(src, level)
     end
     # A stage may select a different slice of the same file. Reuse only
     # identical inputs within this build, keeping generated files separate.
