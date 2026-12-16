@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lab=$(cd "$(dirname "$0")/.." && pwd)
+work=$lab/.work
+prefix=${ZRUBY_PREFIX:-$work/zruby/zig-out}
+libs="$work/overlay/lib:$work/runtime/lib"
+while read -r gem; do
+  libs="$libs:$work/gems/${gem%.gem}/lib"
+done < "$lab/steep/gems.txt"
+libs="$libs:$work/gems/concurrent-ruby-1.3.8/lib/concurrent-ruby:$work/native"
+unset RUBYLIB RUBYOPT GEM_HOME GEM_PATH
+exec "$prefix/bin/zruby" -I "$libs" "$lab/steep/native/boot.rb" "${LAB_SCRIPT:-$work/steep/exe/steep}" "$@"

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+lab=$PWD
+work=$lab/.work
+prefix=${ZRUBY_PREFIX:-$work/zruby/zig-out}
+mkdir -p "$work"/{cache,gems,native/ruby/internal,overlay}
+cd "$work/cache"
+while read -r gem; do
+  [[ -f $gem ]] || curl -fsSL "https://rubygems.org/gems/$gem" -o "$gem"
+done < "$lab/steep/gems.txt"
+sha256sum -c "$lab/steep/gems.sha256"
+while read -r gem; do
+  [[ -d ../gems/${gem%.gem} ]] || ruby -S gem unpack "$gem" --target ../gems
+done < "$lab/steep/gems.txt"
+cd "$work"
+if [[ ! -d steep ]]; then
+  git clone https://github.com/soutaro/steep.git steep
+fi
+git -C steep checkout 212eb6f350a6115edcf3c5cddd604af4048ebab9
+mkdir -p runtime
+cp -R steep/lib runtime/
+ruby "$lab/steep/comments.rb" runtime/lib gems/rbs-4.3.0/lib
+mkdir -p overlay/lib/{steep/diagnostic,prism/translation}
+cp steep/lib/steep.rb overlay/lib/
+cp steep/lib/steep/diagnostic/ruby.rb overlay/lib/steep/diagnostic/
+(cd overlay && patch -p1 < "$lab/steep/load.patch")
+# Parser is explicitly pinned on the load path without RubyGems.
+sed '/^  gem "parser", required_version/d' "$prefix/lib/zruby/4.1.0/prism/translation/parser.rb" >overlay/lib/prism/translation/parser.rb
+cp -R "$prefix/lib/zruby/4.1.0/prism/translation/parser" overlay/lib/prism/translation/
+cp -R "$prefix/lib/zruby/4.1.0/prism/polyfill" overlay/lib/prism/
+touch native/ruby/{vm,re,internal/symbol}.h
+flags=(-shared -fPIC -I"$prefix/include/zruby-4.1.0" -I"$work/native" -include "$lab/steep/native/compat.h")
+cc "${flags[@]}" "$lab/steep/native/lab_process.c" -o "$work/native/lab_process.so"
+cd gems/psych-5.2.6
+cc "${flags[@]}" -Iext/psych ext/psych/*.c -lyaml -o "$work/native/psych.so"
+cd ../rbs-4.3.0
+if grep -q RSTRING_END ext/rbs_extension/rbs_string_bridging.c; then
+  patch -p1 < "$lab/steep/rbs.patch"
+fi
+# Bind RBS calls locally to avoid using ZRuby's embedded parser ABI.
+cc "${flags[@]}" -Wl,-Bsymbolic -Iinclude -Iext/rbs_extension src/*.c src/util/*.c ext/rbs_extension/*.c -o "$work/native/rbs_extension.so"
+cd "$work"
+mkdir -p overlay/lib/concurrent/synchronization
+cp gems/concurrent-ruby-1.3.8/lib/concurrent-ruby/concurrent/synchronization/{volatile,lockable_object,full_memory_barrier}.rb overlay/lib/concurrent/synchronization/
+(cd overlay/lib && patch -p1 < "$lab/steep/concurrent.patch")

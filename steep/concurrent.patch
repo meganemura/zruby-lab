@@ -1,0 +1,35 @@
+--- a/concurrent/synchronization/full_memory_barrier.rb
++++ b/concurrent/synchronization/full_memory_barrier.rb
+@@ -20,6 +20,10 @@
+         TruffleRuby.full_memory_barrier
+       end
+ 
++    when RUBY_ENGINE == "zruby"
++      def self.full_memory_barrier
++        LabNative.fence
++      end
+     else
+       warn 'Possibly unsupported Ruby implementation'
+       def self.full_memory_barrier
+--- a/concurrent/synchronization/lockable_object.rb
++++ b/concurrent/synchronization/lockable_object.rb
+@@ -9,7 +9,7 @@
+     # @!visibility private
+     # @!macro internal_implementation_note
+     LockableObjectImplementation = case
+-                                   when Concurrent.on_cruby?
++                                   when Concurrent.on_cruby?, RUBY_ENGINE == "zruby"
+                                      MutexLockableObject
+                                    when Concurrent.on_jruby?
+                                      JRubyLockableObject
+--- a/concurrent/synchronization/volatile.rb
++++ b/concurrent/synchronization/volatile.rb
+@@ -72,7 +72,7 @@
+           end
+ 
+         else
+-          warn 'Possibly unsupported Ruby implementation' unless Concurrent.on_truffleruby?
++          warn 'Possibly unsupported Ruby implementation' unless Concurrent.on_truffleruby? || RUBY_ENGINE == "zruby"
+ 
+           def attr_volatile(*names)
+             names.each do |name|

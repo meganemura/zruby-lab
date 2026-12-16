@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lab=$(cd "$(dirname "$0")/.." && pwd)
+work=$lab/.work
+cd "$work/cache"
+while read -r digest archive; do
+  [[ -f $archive ]] || curl -fsSL "https://rubygems.org/gems/$archive" -o "$archive"
+done < "$lab/steep/test.sha256"
+sha256sum -c "$lab/steep/test.sha256"
+while read -r digest archive; do
+  [[ -d ../gems/${archive%.gem} ]] || ruby -S gem unpack "$archive" --target ../gems
+done < "$lab/steep/test.sha256"
+cd "$work/steep"
+cp -R test ../runtime/
+# Both runs use the explicit load path rather than Bundler's development group.
+sed -i '1d;/^require "bundler\/setup"/d;s@require .minitest/autorun.@require "minitest"@' ../runtime/test/test_helper.rb
+if [[ ${INTEGRATION:-0} == 1 ]]; then
+  exec ruby -Ilib "$lab/steep/integration.rb" "$@"
+fi
+if [[ ${REFERENCE:-0} == 1 ]]; then
+  exec ruby -Ilib "$lab/steep/unit.rb" "$@"
+fi
+mkdir -p ../testlib/minitest ../testlib/rake
+cp -R ../gems/rake-13.4.2/lib/. ../testlib/
+sed 's/undef_method m unless/next if [:is_a?, :kind_of?].include?(m); undef_method m unless/' ../gems/minitest-5.27.0/lib/minitest/mock.rb >../testlib/minitest/mock.rb
+sed '/^    def is_a?(klass)/,/^    alias kind_of? is_a?/d' ../gems/rake-13.4.2/lib/rake/file_list.rb >../testlib/rake/file_list.rb
+export LAB_SCRIPT="$lab/steep/unit.rb"
+exec "$lab/steep/run" "$@"

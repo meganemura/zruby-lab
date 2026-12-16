@@ -1,0 +1,13 @@
+--- a/ext/rbs_extension/rbs_string_bridging.c
++++ b/ext/rbs_extension/rbs_string_bridging.c
+@@ -1,7 +1,9 @@
+ #include "rbs_string_bridging.h"
+ 
+ rbs_string_t rbs_string_from_ruby_string(VALUE ruby_string) {
+-    return rbs_string_new(StringValueCStr(ruby_string), RSTRING_END(ruby_string));
++    /* ZRuby may give different handles distinct buffers for the same string. */
++    const char *start = StringValueCStr(ruby_string);
++    return rbs_string_new(start, start + RSTRING_LEN(ruby_string));
+ }
+ 
+ VALUE rbs_string_to_ruby_string(rbs_string_t *self, rb_encoding *encoding) {

@@ -1,0 +1,3 @@
+class Example
+  def answer: () -> Integer
+end

@@ -1,0 +1,35 @@
+--- a/lib/steep.rb
++++ b/lib/steep.rb
+@@ -5,7 +5,7 @@
+ require "prism"
+ require "logger"
+ require "rainbow"
+-require "listen"
++autoload :Listen, "listen"
+ require 'language_server-protocol'
+ require "etc"
+ require "open3"
+@@ -16,7 +16,7 @@
+ require "time"
+ require 'socket'
+ 
+-require "concurrent/utility/processor_counter"
++autoload :Concurrent, "concurrent/utility/processor_counter"
+ require "terminal-table"
+ 
+ require "rbs"
+--- a/lib/steep/diagnostic/ruby.rb
++++ b/lib/steep/diagnostic/ruby.rb
+@@ -1063,11 +1063,7 @@
+         end
+       end
+ 
+-      ALL = ObjectSpace.each_object(Class).with_object([]) do |klass, array|
+-        if klass < Base
+-          array << klass
+-        end
+-      end
++      ALL = Base.subclasses
+ 
+       def self.all_error
+         @all_error ||= ALL.each.with_object({}) do |klass, hash| #$ Hash[singleton(Base), LSPFormatter::severity]
