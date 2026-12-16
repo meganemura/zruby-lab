@@ -16,7 +16,9 @@ LAYERS = [
   %w[subtyping/relation],
   %w[subtyping/result],
   %w[subtyping/stats subtyping/cache],
-  %w[logic proc factory interface/shape interface/function interface/method_type interface/block interface/builder subtyping/constraints subtyping/check]
+  %w[logic proc factory interface/shape interface/function interface/method_type interface/block interface/builder subtyping/constraints subtyping/check],
+  %w[interface/type_param],
+  %w[subtyping/variable_variance]
 ]
 
 def collect(members, scope, signatures)

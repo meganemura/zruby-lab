@@ -112,7 +112,7 @@ for Steep itself. See [benchmark methodology and results](steep/bench/README.md)
 
 ## Inline RBS experiment
 
-Run `steep/verify minimal` for [twelve cumulative Steep subsets](steep/minimal/README.md).
+Run `steep/verify minimal` for [fourteen cumulative Steep subsets](steep/minimal/README.md).
 Use `BENCH=1 steep/verify minimal` to time union construction and substitution.
 
 Run `"$ZRUBY_PREFIX/bin/zruby" zruby/bench/types.rb` and

@@ -5,11 +5,11 @@ and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
 
 ```sh
 steep/verify minimal
-steep/bin/minimal 1 3 8
+steep/bin/minimal 1 3 8 13 14
 BENCH=1 steep/bin/minimal 6
 ```
 
-Each stage starts in a fresh directory under .work. Only the listed
+Each stage starts in a fresh directory under .work. Only the selected Steep
 sources go on the experiment load path. No VM rebuild is needed between
 stages. The full runner remains independent.
 
@@ -19,6 +19,8 @@ stages. The full runner remains independent.
 | 2 | Union | 8 | 42 |
 | 3 | Intersection | 9 | 52 |
 | 4 | Boolean, literal and variable | 12 | 75 |
+| 13 | Interface type parameters and RBS-backed inheritance | 37 | 612 |
+| 14 | Type variable variance and constraint solving | 38 | 620 |
 | 5 | Tuple and record | 14 | 96 |
 | 6 | Instance, class, self and substitution | 18 | 130 |
 | 7 | RBS namespace and type name, Steep named types | 21 | 183 |
@@ -27,8 +29,10 @@ stages. The full runner remains independent.
 | 10 | Result branches and failure paths | 24 | 266 |
 | 11 | Statistics and subtype cache | 26 | 295 |
 | 12 | Type factory, interfaces, constraints and subtype checker | 36 | 605 |
+| 13 | Interface type parameters and RBS-backed inheritance | 37 | 612 |
+| 14 | Type variable variance and constraint solving | 38 | 620 |
 
-The last stage includes 569 definitions from Steep and 36 from RBS.
+The last stage includes 584 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
 by type variable bounds.
@@ -39,6 +43,24 @@ case runs twice to verify cache reuse. The reverse cases must fail at
 Integer <: nil. The harness supplies a quiet logger and a factory subclass
 that accepts already absolute names unchanged. These cases need no RBS
 environment, aliases or ancestor lookup.
+
+Stage 13 adds 15 checks with a separate, real RBS environment built from a
+small in-memory signature. These cover direct and transitive inheritance,
+module inclusion, a class alias, covariance, contravariance, invariance and
+substitution through a generic superclass. Compare verdicts and failure
+paths across engines. Four type parameters also round-trip through the
+Steep factory with their names and variances intact.
+
+Stages 13 and 14 load the RBS 4.3.0 library and its native extension. ZRuby
+uses the pinned dependencies and boot adapters from the lab setup. The
+counts above cover the generated files only. Both RBS namespace and type
+name sources must come from the generated tree exactly once. The rest
+of RBS is a dependency and receives no generated annotations.
+
+Stage 14 infers variance from `^(X, Z) -> [Y, Z]`. For bounds from Child
+to Parent, the constraint solver must choose Parent for X and Child for Y.
+Z occurs in both positions and is invariant. Reversing the bounds must
+raise UnsatisfiableConstraint with the failing relation and variable.
 
 Shape#to_s has a local String return signature. MethodType#+ takes the
 signature of unify_overload, which it delegates to. Builder::Config#initialize

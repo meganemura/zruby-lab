@@ -12,6 +12,17 @@ for n in "${stages[@]}"; do
   for engine in cruby plain typed; do
     cmd=("$prefix/bin/zruby" -I"$dir/$engine")
     if [[ $engine == cruby ]]; then cmd=(ruby -I"$dir/plain"); fi
+    if ((n >= 13)) && [[ $engine != cruby ]]; then
+      libs="$lab/.work/native"
+      while read -r _ gem; do
+        case "$gem" in
+          rbs-*|psych-*|logger-*|tsort-*) libs="$libs:$lab/.work/gems/${gem%.gem}/lib" ;;
+        esac
+      done < steep/deps/gems.sha256
+      cmd=(env -u RUBYLIB -u RUBYOPT -u GEM_HOME -u GEM_PATH "${cmd[@]}"
+           -I"$libs" -r"$lab/steep/lib/boot.rb")
+    fi
+    if [[ $engine == typed ]]; then typed_cmd=("${cmd[@]}"); fi
     status=0
     "${cmd[@]}" steep/minimal/exercise.rb "$dir/files" >"$dir/$engine.out" 2>"$dir/$engine.err" || status=$?
     echo "$status" >"$dir/$engine.status"
@@ -23,7 +34,7 @@ for n in "${stages[@]}"; do
     if [[ $engine != cruby ]]; then diff -u "$dir/cruby.out" "$dir/$engine.out"; fi
   done
   if ((n >= 2)); then
-    if "$prefix/bin/zruby" -I"$dir/typed" steep/minimal/exercise.rb "$dir/files" reject \
+    if "${typed_cmd[@]}" steep/minimal/exercise.rb "$dir/files" reject \
         >"$dir/reject.out" 2>"$dir/reject.err" ||
         ! grep -Fq 'expected Array, got Integer (TypeError)' "$dir/reject.err"; then
       echo "Expected an enforced Array contract at stage $n" >&2

@@ -167,3 +167,7 @@ if defined?(Steep::Subtyping::Check)
     end
   end
 end
+
+if defined?(Steep::Interface::TypeParam)
+  require_relative "inheritance"
+end
