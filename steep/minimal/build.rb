@@ -181,6 +181,7 @@ def selected_diagnostics(src, level)
 end
 
 def annotate(path, src, sig)
+  sig = File.join(__dir__, "sig/source_index.rbs") if path == "steep/index/source_index"
   return [src, 0] if path == "steep/version"
   content = File.read(sig)
   # The isolated UseMap has no declarations for wildcard expansion.

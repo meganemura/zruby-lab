@@ -1,0 +1,42 @@
+module Steep
+  module Index
+    class SourceIndex
+      class ConstantEntry
+        attr_reader name: RBS::TypeName
+        attr_reader definitions: Set[Parser::AST::Node]
+        attr_reader references: Set[Parser::AST::Node]
+
+        def initialize: (name: RBS::TypeName) -> void
+        def add_definition: (Parser::AST::Node) -> self
+        def add_reference: (Parser::AST::Node) -> self
+        def merge!: (ConstantEntry) -> self
+      end
+
+      class MethodEntry
+        attr_reader name: InstanceMethodName | SingletonMethodName
+        attr_reader definitions: Set[Parser::AST::Node]
+        attr_reader references: Set[Parser::AST::Node]
+
+        def initialize: (name: InstanceMethodName | SingletonMethodName) -> void
+        def add_definition: (Parser::AST::Node) -> self
+        def add_reference: (Parser::AST::Node) -> self
+        def merge!: (MethodEntry) -> self
+      end
+
+      attr_reader source: Source
+      attr_reader constant_index: Hash[RBS::TypeName, ConstantEntry]
+      attr_reader method_index: Hash[InstanceMethodName | SingletonMethodName, MethodEntry]
+      attr_reader parent: SourceIndex?
+      attr_reader count: Integer
+      attr_reader parent_count: Integer?
+
+      def initialize: (source: Source, ?parent: SourceIndex?) -> void
+      def new_child: () -> SourceIndex
+      def merge!: (SourceIndex) -> Integer
+      def add_definition: (definition: Parser::AST::Node, ?constant: RBS::TypeName?, ?method: (InstanceMethodName | SingletonMethodName)?) -> self
+      def add_reference: (ref: Parser::AST::Node, ?constant: RBS::TypeName?, ?method: (InstanceMethodName | SingletonMethodName)?) -> self
+      def entry: (?constant: RBS::TypeName?, ?method: (InstanceMethodName | SingletonMethodName)?) -> (ConstantEntry | MethodEntry)
+      def reference: (?constant_node: Parser::AST::Node?) -> RBS::TypeName?
+    end
+  end
+end

@@ -179,12 +179,20 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 269 lines in 66 files, down from 274
+`untyped`. On 212eb6f this gives 242 lines in 65 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 Some methods such as equality checks intentionally accept arbitrary objects.
 
-The five refined signatures belong to `Expectations::Diagnostic`. Saved
+Starting at stage 19, the generator uses a local
+[SourceIndex signature](sig/source_index.rbs) for the upstream implementation.
+This replaces 27 standalone lines containing `untyped`. Constant entries use
+RBS type names. Method entries take instance or singleton method names.
+Definitions and references are identity sets of parser nodes. Merging two
+entries returns the receiver, while merging a child index returns the updated
+integer count. The upstream checkout and its own signatures stay unchanged.
+
+Five other refined signatures belong to `Expectations::Diagnostic`. Saved
 YAML diagnostics have string keys. The internal representation has symbol
 keys and may include tags, related locations and a code description.
 The sort key has four integer coordinates, a code, a severity and a message.
@@ -206,9 +214,12 @@ interface. Master#start_type_check accepts two keyword combinations.
 The generated signature retains the common required keyword and makes
 the others optional, losing the constraint on which groups go together.
 
-Before checking files, a separate ZRuby process verifies that every
+Before checking files, the [index probe](index_contract.rb) merges two
+structurally equal constant references and checks that both nodes survive.
+An Integer passed as a definition must then fail the parser node contract.
+A separate ZRuby process verifies that every
 generated file is loaded and that passing an Integer as CLI argv
-triggers an Array contract error. A second process checks the diagnostic
+triggers an Array contract error. Another process checks the diagnostic
 round trips, the one-based YAML line and the sort key. It passes an Integer
 to `from_hash` and requires a Hash contract error. This tests the outer
 type, leaving nested data validation to the round-trip checks.

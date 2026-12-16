@@ -5,12 +5,13 @@ lab = File.expand_path("../..", __dir__)
 runner = "#{lab}/steep/run"
 typed = {"LAB_TYPED_DIR" => "#{dir}/cli"}
 {
+  "index_contract" => ["index_contract.rb", "Parser::AST::Node"],
   "cli_contract" => ["Steep::CLI#initialize", "Array"],
   "diagnostic_contract" => ["Steep::Expectations::Diagnostic.from_hash", "Hash"]
-}.each do |script, (method, type)|
+}.each do |script, (location, type)|
   probe = typed.merge("LAB_SCRIPT" => "#{__dir__}/#{script}.rb")
   out, err, status = Open3.capture3(probe, runner)
-  unless status.exitstatus == 1 && err.include?(method) && err.include?("expected #{type}, got Integer (TypeError)")
+  unless status.exitstatus == 1 && err.include?(location) && err.include?("expected #{type}, got Integer (TypeError)")
     abort "#{script} failed #{status.inspect} #{err}"
   end
   puts out unless out.empty?
