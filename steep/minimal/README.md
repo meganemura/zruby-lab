@@ -230,7 +230,7 @@ exit codes can be traced even when the progress lines interleave.
 ```sh
 CORE_JOBS=2 steep/verify annotated
 steep/verify annotated commands files smoke
-steep/verify annotated cli options expectations
+steep/verify annotated cli options expectations checkfile
 steep/verify annotated compare-self
 ```
 
@@ -238,6 +238,14 @@ The first command runs `core` then `compare-self`. Each invocation builds
 the stage 26 files once in a fresh directory, without running the smaller
 stages or rebuilding ZRuby. Use the normal lab setup with LAB_FAST_LOAD
 and ZRUBY_RELAXED unset. The CRuby reference uses the upstream sources.
+
+The `checkfile` stage sends multiple JSON lines to `checkfile --stdin`.
+It overwrites one input twice, introduces an unsaved Ruby file and changes
+a method return type from Integer to String in memory. A malformed signature
+tests the fallback to the on-disk type. The runner compares whole output
+lines against CRuby with one worker, allowing only file order to vary.
+It checks for exit 0 and empty stderr even when diagnostics are present,
+and verifies that the edits stay off disk.
 
 The `files` stage compares separate disposable project trees after running
 each engine. It checks that `init` refuses to replace an existing Steepfile

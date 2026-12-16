@@ -43,7 +43,7 @@ Run from the lab root. Start with the quick checks and add stages as needed.
 
 ```sh
 steep/verify
-steep/verify options expectations commands files bundle cli
+steep/verify options expectations checkfile commands files bundle cli
 CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 ```
 
@@ -51,6 +51,7 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 | --- | --- |
 | quick | VM regressions, file operations, Psych, RBS, Unicode source locations, union types and CLI output |
 | options | Compare help, command and argument errors, and missing or invalid Steepfiles |
+| checkfile | Compare multi-file Ruby and RBS stdin edits with one and two workers |
 | expectations | Compare YAML replay, stale diagnostics, deprecated RBS aliases and JSON from stdin on a Unicode path |
 | commands | Compare project, annotations, CSV stats, validate, GitHub diagnostics and a two-worker check |
 | bundle | Run bundle install --local, bundle exec, the generated bin/steep and upstream binstub tests |
@@ -86,7 +87,7 @@ steep/bin/core master
 REFERENCE=1 steep/bin/unit type_factory
 steep/bin/unit type_factory
 REFERENCE=1 steep/verify cli
-steep/verify annotated cli options expectations
+steep/verify annotated cli options expectations checkfile
 INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_watch/'
 ```
 
