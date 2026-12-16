@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lab=$(cd "$(dirname "$0")/../.." && pwd)
+"$lab/steep/bin/prepare-tests"
+export LAB_TESTS_READY=1
+results=$(mktemp -d "$lab/.work/core.XXXXXXXX")
+echo "Results: $results"
+batch() {
+  local name=${1##*/} engine ref log failed=0
+  echo "Running $*"
+  for engine in cruby zruby; do
+    ref=0
+    [[ $engine == cruby ]] && ref=1
+    log="$results/$name.$engine"
+    if ! REFERENCE=$ref "$lab/steep/bin/unit" "$@" >"$log" 2>&1; then
+      echo "Failed: $log" >&2
+      failed=1
+    fi
+    grep -E '^[1-9][0-9]* runs, [0-9]+ assertions, 0 failures, 0 errors, [0-9]+ skips' "$log" >"$log.summary" || failed=1
+  done
+  cat "$results/$name.zruby.summary"
+  diff -u "$results/$name."{cruby,zruby}.summary || failed=1
+  return "$failed"
+}
+export -f batch
+export lab results
+xargs -P "${CORE_JOBS:-1}" -L1 bash -c 'batch "$@"' _ < "$lab/steep/test/core-suites"

@@ -16,5 +16,11 @@ git -C translate-c restore --source=f200bb1 src
 cp "$ZIG_LIB_DIR"/compiler/translate-c/*.zig "$ZIG_LIB_DIR"/compiler/util.zig translate-c/src/
 sed -i 's|../util.zig|util.zig|' translate-c/src/main.zig
 git apply "$lab/zruby/zig-1335.patch"
+if [[ ${FAST_GENERATOR:-0} == 1 ]]; then
+  git apply "$lab/zruby/generator.patch"
+fi
 git apply "$lab/zruby/arity.patch"
-zig build -j4
+git apply "$lab/zruby/env.patch"
+git apply "$lab/zruby/constants.patch"
+git apply "$lab/zruby/const-missing.patch"
+zig build -j4 "$@"

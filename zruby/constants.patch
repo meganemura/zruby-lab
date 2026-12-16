@@ -1,0 +1,32 @@
+diff --git a/src/runtime.zig b/src/runtime.zig
+index 038b4e5..4ea395e 100644
+--- a/src/runtime.zig
++++ b/src/runtime.zig
+@@ -1732,11 +1732,17 @@ pub const Runtime = struct {
+     }
+ 
+     pub fn crefConstGet(self: *const Runtime, cref: Value, id: SymbolId) ?ConstHit {
+-        _ = self;
++        var fallback: ?ConstHit = null;
+         const innermost = cref.cast(RCRef).lexical();
+ 
+         var scope: ?*RCRef = innermost;
+         while (scope) |s| : (scope = s.outer()) {
++            // The implicit top-level Object scope must not shadow an
++            // included module or a superclass of the innermost scope.
++            if (s != innermost and s.outer() == null and s.crefClass() == self.cObject) {
++                fallback = constHitIn(self.cObject, id);
++                break;
++            }
+             if (constHitIn(s.crefClass(), id)) |hit| return hit;
+         }
+ 
+@@ -1745,7 +1751,7 @@ pub const Runtime = struct {
+             if (constHitIn(klass.resolveIClass(), id)) |hit| return hit;
+         }
+ 
+-        return null;
++        return fallback;
+     }
+ 
+     pub fn crefConstDefined(self: *const Runtime, cref: Value, id: SymbolId) bool {

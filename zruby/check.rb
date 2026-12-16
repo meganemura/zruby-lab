@@ -1,0 +1,31 @@
+LabConstant = :top
+module LabMixin
+  LabConstant = :included
+end
+class LabHost
+  include LabMixin
+  def self.value
+    LabConstant
+  end
+end
+raise "constant lookup" unless LabHost.value == :included
+
+key = "ZRUBY_LAB_SNAPSHOT_TEST"
+previous = ENV[key]
+begin
+  ENV[key] = "before"
+  snapshot = ENV.to_hash
+  ENV[key] = "after"
+  raise "environment snapshot" unless snapshot[key] == "before"
+ensure
+  ENV[key] = previous
+end
+
+module LabMissing
+  def self.const_missing(name)
+    caller_locations(1, 1).first
+  end
+end
+site = Object.new.instance_eval("\n\n\nLabMissing::Example", "Steepfile")
+raise "caller location: #{site}" unless site.path == "Steepfile" && site.lineno == 4
+puts "OK"

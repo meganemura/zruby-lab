@@ -6,7 +6,11 @@ module LabKeywords
     klass.new(*args, **keys)
   end
 end
+# RubyGems forwards keywords through bind_call, which loses them on ZRuby.
+original_warn = Kernel.instance_method(:warn)
 require "rubygems"
+Kernel.send(:define_method, :warn, original_warn)
+Kernel.send(:module_function, :warn)
 class Regexp
   unless method_defined?(:names)
     def names

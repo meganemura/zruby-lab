@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lab=$(cd "$(dirname "$0")/../.." && pwd)
+work=$lab/.work
+[[ ${LAB_TESTS_READY:-0} == 1 ]] || "$lab/steep/bin/prepare-tests"
+cd "$work/steep"
+if [[ ${INTEGRATION:-0} == 1 ]]; then
+  mkdir -p "$work/bin"
+  ln -sfn "$lab/steep/run" "$work/bin/steep"
+  export PATH="$work/bin:$PATH"
+  exec ruby -Ilib "$lab/steep/test/integration.rb" "$@"
+fi
+if [[ ${REFERENCE:-0} == 1 ]]; then
+  exec ruby -Ilib "$lab/steep/test/unit.rb" "$@"
+fi
+export LAB_SCRIPT="$lab/steep/test/unit.rb"
+exec "$lab/steep/run" "$@"

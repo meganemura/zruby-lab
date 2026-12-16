@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+prefix=${ZRUBY_PREFIX:-$PWD/.work/zruby/zig-out}
+if (( $# == 0 )); then set -- quick; fi
+for stage in "$@"; do
+  echo "== $stage =="
+  case "$stage" in
+    quick)
+      "$prefix/bin/zruby" zruby/check.rb
+      for probe in extensions locations union; do
+        LAB_SCRIPT="$PWD/steep/test/$probe.rb" steep/run
+      done
+      steep/bin/compare version
+      steep/bin/compare check -e '1 + "s"'
+      ;;
+    commands)
+      steep/bin/compare project
+      steep/bin/compare annotations
+      steep/bin/compare stats -j1 --format=csv
+      steep/bin/compare validate
+      steep/bin/compare check -j1 --severity=error --format=github
+      UNORDERED_PROGRESS=1 steep/bin/compare check -j2
+      ;;
+    core|smoke|files|compare-self) "steep/bin/$stage" ;;
+    daemon) INTEGRATION=1 steep/bin/unit -n '/^DaemonTest#/' ;;
+    cli)
+      INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_(check_|version|annotations|stats_|ci_jobs|jobs_count|query_|watch|steep_command_option)|^CLI::CheckfileTest#/'
+      ;;
+    *) echo "Unknown stage: $stage (quick, commands, core, smoke, files, cli, daemon, compare-self)" >&2; exit 2 ;;
+  esac
+done

@@ -2,7 +2,7 @@
 # the behavior of a ZRuby subprocess.
 require "bundler"
 require "shellwords"
-work = File.expand_path("../.work", __dir__)
+work = File.expand_path("../../.work", __dir__)
 $LOAD_PATH.unshift(*Dir.glob(File.join(work, "gems/{minitest*,rake-*}/lib")))
 require "minitest/mock"
 root = File.join(work, "runtime/test")
@@ -10,12 +10,12 @@ root = File.join(work, "runtime/test")
 
 module LabCLI
   def steep
-    [File.expand_path("run", __dir__)]
+    [File.expand_path("../run", __dir__)]
   end
 end
 module LabLSP
   def langserver_command(steepfile = nil)
-    command = [File.expand_path("run", __dir__), "langserver", "--log-level=error"]
+    command = [File.expand_path("../run", __dir__), "langserver", "--log-level=error"]
     command << "--steepfile=#{steepfile}" if steepfile
     Shellwords.join(command)
   end

@@ -1,0 +1,51 @@
+diff --git a/src/backends/vm/interpreter.zig b/src/backends/vm/interpreter.zig
+index a2be948..3be421f 100644
+--- a/src/backends/vm/interpreter.zig
++++ b/src/backends/vm/interpreter.zig
+@@ -134,6 +134,8 @@ const handle = @import("../../handle.zig");
+ const bridge = @import("../../capi/bridge.zig");
+ const HandleSlot = @import("../../capi/handle_pool.zig").HandleSlot;
+ 
++const ConstSite = struct { prev: ?*const ConstSite, fp: ?usize, pc: usize };
++
+ pub const ExecutionContext = struct {
+     regs: [lir.total_regs]Value = undefined,
+     stack: []Value,
+@@ -145,6 +147,10 @@ pub const ExecutionContext = struct {
+     // access to it.  I'd like to move it to a register eventually, and I
+     // think we can do that via ASM tricks
+     pc: usize = no_pc,
++    // Constant lookup may re-enter Ruby without a bytecode return address.
++    const_site: ?*const ConstSite = null,
++
++
+     /// The lowest address this context's C stack may reach, or 0 when unknown.
+     cstack_limit: usize = 0,
+     pending_call_info: Value = Value.absent,
+@@ -290,6 +296,15 @@ pub const ExecutionContext = struct {
+             const ret = FrameCall.fromValue(self.stack[fp + frame_ret_pc]).pc;
+             pc = if (ret == 0) null else ret - 1;
+             fp = @intCast(caller);
++            if (pc == null) {
++                var site = self.const_site;
++                while (site) |entry| : (site = entry.prev) {
++                    if (entry.fp == fp) {
++                        pc = entry.pc;
++                        break;
++                    }
++                }
++            }
+         }
+     }
+ };
+@@ -2825,6 +2840,10 @@ pub const VM = struct {
+             .ldrconst => {
+                 const x: GetConstant = @bitCast(v.words[pc]);
+                 self.ec.sp = sp;
++                const ec = self.ec;
++                const site = ConstSite{ .prev = ec.const_site, .fp = ec.fp, .pc = pc };
++                ec.const_site = &site;
++                defer ec.const_site = site.prev;
+                 regs[x.dst] = self.rt.constLookup(regs[x.owner], v.iseq.symbolIds()[x.sym], pc) catch |err| {
+                     try self.intoHandler(err, cursor, entry_sp);
+                     continue :vm v.step(publish, pc);

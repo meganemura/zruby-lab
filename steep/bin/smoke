@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-lab=$(cd "$(dirname "$0")/.." && pwd)
+lab=$(cd "$(dirname "$0")/../.." && pwd)
 root=$lab/.work/steep/smoke
 if (( $# == 0 )); then
   set -- "$root"/*/Steepfile
+fi
+if (( ${SMOKE_JOBS:-1} > 1 && $# > 1 )); then
+  printf "%s\0" "$@" | xargs -0 -P "$SMOKE_JOBS" -n1 "$lab/steep/bin/smoke"
+  exit 0
 fi
 failed=0
 for name in "$@"; do
@@ -15,7 +19,7 @@ for name in "$@"; do
   if [[ -f $project/test_expectations.yml ]]; then
     args+=(--with-expectations=test_expectations.yml)
   fi
-  if ! PROJECT="$project" "$lab/steep/compare" "${args[@]}"; then
+  if ! PROJECT="$project" "$lab/steep/bin/compare" "${args[@]}"; then
     echo "FAIL $name"
     failed=1
   fi

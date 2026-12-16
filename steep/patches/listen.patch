@@ -1,0 +1,34 @@
+--- a/lib/listen.rb
++++ b/lib/listen.rb
+@@ -1,7 +1,6 @@
+ # frozen_string_literal: true
+ 
+ require 'logger'
+-require 'weakref'
+ require 'listen/logger'
+ require 'listen/listener'
+ 
+@@ -27,8 +26,10 @@
+     # @return [Listen::Listener] the listener
+     #
+     def to(*args, &block)
++      args << {} unless args.last.is_a?(Hash)
++      args[-1] = args.last.merge(force_polling: true)
+       Listener.new(*args, &block).tap do |listener|
+-        @listeners.enq(WeakRef.new(listener))
++        @listeners.enq(listener)
+       end
+     end
+ 
+@@ -36,10 +37,7 @@
+     #
+     def stop
+       while (listener = @listeners.deq(true))
+-        begin
+-          listener.stop
++        listener.stop
+-        rescue WeakRef::RefError
+-        end
+       end
+     rescue ThreadError
+     end

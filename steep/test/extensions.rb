@@ -2,6 +2,7 @@ require "yaml"
 require "rbs"
 
 raise "YAML" unless YAML.safe_load("x: 1") == {"x" => 1}
+raise "YAML document marker" unless YAML.dump(["x"]) == "---\n- x\n"
 parser = RBS::Parser
 _, _, declarations = parser.parse_signature("class Example\nend\n")
 raise "signature" unless declarations.map { |d| d.name.to_s } == ["Example"]

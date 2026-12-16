@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Compare commands that change the project in separate disposable directories.
+set -euo pipefail
+lab=$(cd "$(dirname "$0")/../.." && pwd)
+work=$lab/.work
+out=$(mktemp -d "$work/files.XXXXXXXX")
+echo "Outputs: $out"
+for engine in cruby zruby; do
+  mkdir "$out/$engine"
+  cd "$out/$engine"
+  cmd=("$lab/steep/run")
+  if [[ $engine == cruby ]]; then
+    cmd=(ruby -I "$work/steep/lib" "$work/steep/exe/steep")
+  fi
+  "${cmd[@]}" init >init.out 2>init.err
+  test -s Steepfile
+  "${cmd[@]}" binstub >generate.out 2>generate.err
+  test -x bin/steep
+  cp bin/steep generated
+  echo '# keep me' >bin/steep
+  "${cmd[@]}" binstub >skip.out 2>skip.err
+  grep -qx '# keep me' bin/steep
+  "${cmd[@]}" binstub --force >force.out 2>force.err
+  test -x bin/steep
+  cmp bin/steep generated
+done
+diff -ru "$out/cruby" "$out/zruby"

@@ -1,0 +1,20 @@
+--- a/build.zig
++++ b/build.zig
+@@ -582,7 +582,7 @@
+     const builtins_mod = b.createModule(.{
+         .root_source_file = b.path("src/builtins.zig"),
+         .target = host,
+-        .optimize = .ReleaseSafe,
++        .optimize = .Debug,
+         .link_libc = true,
+         .imports = &.{
+             .{ .name = "prism_c", .module = prism_c },
+@@ -606,7 +606,7 @@
+     const mod = b.createModule(.{
+         .root_source_file = b.path("tool/genbuiltins/main.zig"),
+         .target = host,
+-        .optimize = .ReleaseSafe,
++        .optimize = .Debug,
+         .link_libc = true,
+         .imports = &.{
+             .{ .name = "builtins", .module = builtins_mod },
