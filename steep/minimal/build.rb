@@ -30,7 +30,9 @@ LAYERS = [
   %w[diagnostic/result_printer2 diagnostic/lsp_formatter steep/project project/pattern project/options project/group project/target project/dsl services/file_loader],
   %w[services/content_change services/signature_service],
   %w[diagnostic/signature],
-  %w[signature/validator]
+  %w[signature/validator],
+  %w[steep/version steep/range_extension drivers/diagnostic_printer drivers/diagnostic_printer/base_formatter
+     drivers/diagnostic_printer/code_formatter drivers/diagnostic_printer/github_actions_formatter]
 ]
 
 def collect(members, scope, signatures, imports)
@@ -167,6 +169,7 @@ def selected_diagnostics(src, level)
 end
 
 def annotate(path, src, sig)
+  return [src, 0] if path == "steep/version"
   buffer = RBS::Buffer.new(name: sig, content: File.read(sig))
   _, directives, decls = RBS::Parser.parse_signature(buffer)
   imports = RBS::Environment::UseMap.new(table: RBS::Environment::UseMap::Table.new)
@@ -242,7 +245,7 @@ def build(upstream, out, level, cache)
       names = src.lines.find { |line| line.start_with?("    SPECIAL_LVAR_NAMES = ") } or raise
       src = "module Steep\n  class TypeConstruction\n#{names}  end\nend\n"
     end
-    if path == "steep/diagnostic/lsp_formatter"
+    if path == "steep/diagnostic/lsp_formatter" && level < 26
       error = src.lines.find { |line| line.start_with?("      ERROR = ") } or raise
       src = "module Steep\n  module Diagnostic\n    class LSPFormatter\n#{error}    end\n  end\nend\n"
     end

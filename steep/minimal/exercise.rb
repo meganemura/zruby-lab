@@ -8,6 +8,12 @@ if files.include?("steep/source")
   require "parser/ruby33"
   require "prism"
 end
+if files.include?("steep/range_extension")
+  require "uri"
+  require "rainbow"
+  require "language_server/protocol"
+  Rainbow.enabled = false
+end
 files.each do |path|
   # Validator aliases RBS constants at class definition time.
   if path == "steep/signature/validator"

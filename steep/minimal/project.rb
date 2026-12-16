@@ -36,6 +36,7 @@ module ProjectChecks
   def self.verify(file, path, mismatch)
     raise unless file.path == path && file.typing
     errors = file.diagnostics
+    render(path, file.content, errors) if defined?(Steep::Drivers::DiagnosticPrinter)
     raise path.to_s unless errors.map(&:diagnostic_code) == (mismatch ? ["Ruby::MethodBodyTypeMismatch"] : [])
     raise if mismatch && [errors.first.actual.to_s, errors.first.expected.to_s] != mismatch
     puts [path.to_s, errors.map { |d| [d.diagnostic_code, d.location.source, d.full_message] }].inspect
@@ -76,6 +77,7 @@ module ProjectChecks
     ].each do |broken, code, status|
       service.update(changes: {signature => [change.string(broken)]})
       errors = service.signature_diagnostics.fetch(signature)
+      render(signature, broken, errors) if defined?(Steep::Drivers::DiagnosticPrinter)
       puts [signatures.status.class.name, errors.map { |d| [d.diagnostic_code, d.location.source, d.full_message] }].inspect
       # Both targets see the shared signature. The aggregate keeps both errors.
       service.signature_services.each_value do |entry|
@@ -99,9 +101,24 @@ module ProjectChecks
       raise unless signatures.status.is_a?(Steep::Services::SignatureService::LoadedStatus)
       service.validate_signature(path: signature, target: target)
       errors = service.signature_diagnostics.fetch(signature)
+      render(signature, content, errors) if defined?(Steep::Drivers::DiagnosticPrinter)
       puts errors.map { |d| [d.diagnostic_code, d.location.source, d.full_message] }.inspect
       raise errors.map(&:diagnostic_code).inspect unless errors.map(&:diagnostic_code) == codes
     end
     verify(service.typecheck_source(path: path, target: target), path, nil)
+  end
+
+  def self.render(path, content, errors)
+    buffer = RBS::Buffer.new(name: path, content: content)
+    formatter = Steep::Diagnostic::LSPFormatter.new
+    errors.each do |error|
+      diagnostic = formatter.format(error)
+      raise unless diagnostic.fetch(:code) == error.diagnostic_code && diagnostic.fetch(:severity) == 1
+      %w[code github].each do |style|
+        printer = Steep::Drivers::DiagnosticPrinter.new(stdout: $stdout, buffer: buffer, formatter: style)
+        printer.print(diagnostic)
+        puts
+      end
+    end
   end
 end

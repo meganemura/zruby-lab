@@ -27,6 +27,7 @@ for n in "${stages[@]}"; do
       fi
       while read -r _ gem; do
         case "$gem" in
+          language_server-protocol-*|rainbow-*) if ((n >= 26)); then libs="$libs:$lab/.work/gems/${gem%.gem}/lib"; fi ;;
           ast-*|parser-*|racc-*) if ((n >= 15)); then libs="$libs:$lab/.work/gems/${gem%.gem}/lib"; fi ;;
           rbs-*|psych-*|logger-*|tsort-*) libs="$libs:$lab/.work/gems/${gem%.gem}/lib" ;;
         esac
@@ -67,3 +68,7 @@ for n in "${stages[@]}"; do
     done
   fi
 done
+if [[ ${MINIMAL_CLI:-0} == 1 ]]; then
+  [[ -d $out/26 ]] || { echo "Include stage 26 for MINIMAL_CLI=1" >&2; exit 2; }
+  ruby steep/minimal/cli.rb "$out/26"
+fi

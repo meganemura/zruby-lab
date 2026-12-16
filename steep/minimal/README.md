@@ -1,11 +1,12 @@
 # Growing Steep from a small subset
 
 After the normal lab setup, use Bash 4+ and host Ruby with Prism 2.3.0, parser 3.3.14.0,
-and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
+RBS 4.3.0, rainbow 3.1.1 and language_server-protocol 3.17.0.6. Leave ZRUBY_RELAXED unset. Run from the repository root.
 
 ```sh
 steep/verify minimal
-steep/bin/minimal 18 19 20 21 22 23 24 25
+steep/bin/minimal 18 19 20 21 22 23 24 25 26
+MINIMAL_CLI=1 steep/bin/minimal 26
 BENCH=1 steep/bin/minimal 6
 ```
 
@@ -40,8 +41,9 @@ stages. The full runner remains independent.
 | 23 | Incremental Ruby and RBS updates | 76 | 1,382 |
 | 24 | RBS syntax and ancestor errors, recovery after edits | 77 | 1,453 |
 | 25 | Signature validation and diagnostic clearing | 78 | 1,501 |
+| 26 | CLI diagnostic formatting and source ranges | 84 | 1,521 |
 
-The last stage includes 1,465 definitions from Steep and 36 from RBS.
+The last stage includes 1,485 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
 by type variable bounds.
@@ -60,7 +62,7 @@ substitution through a generic superclass. Compare verdicts and failure
 paths across engines. Four type parameters also round-trip through the
 Steep factory with their names and variances intact.
 
-Stages 13–25 load the RBS 4.3.0 library and its native extension. ZRuby
+Stages 13–26 load the RBS 4.3.0 library and its native extension. ZRuby
 uses the pinned dependencies and boot adapters from the lab setup. The
 counts above cover the generated files only. Both RBS namespace and type
 name sources must come from the generated tree exactly once. The rest
@@ -160,6 +162,18 @@ with two type arguments both load successfully. Explicit validation of
 the app target must report UnknownTypeName and InvalidTypeApplication
 respectively. Validate the restored signature again to check that stale
 errors disappear.
+
+Stage 26 uses the full LSPFormatter to convert Ruby and RBS errors to
+the data consumed by DiagnosticPrinter. It prints code excerpts and
+GitHub Actions annotations with colors disabled. No server is started.
+
+Set `MINIMAL_CLI=1` to also run the full Steep CLI on the stage 26
+project using CRuby and the lab ZRuby runner. Both must exit 1 for the
+formatter in code and github modes, with the diagnostic body also found
+in the annotated subset output. Both must exit 0 for the valid file.
+Compare stdout after normalizing only the randomly chosen success emoji
+and require empty stderr. Raw streams and statuses remain in the stage
+directory. The CLI uses the full checkout outside the annotated subset.
 
 The generator also handles Class.new and Struct.new blocks assigned
 to constants, and module functions. It uses local String signatures
