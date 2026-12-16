@@ -1,5 +1,6 @@
 require "steep"
 require "steep/cli"
+require_relative "../minimal/loaded" if ENV["LAB_TYPED_DIR"]
 
 raise "Ruby33 loaded eagerly" if $LOADED_FEATURES.any? { |path| path.end_with?("/parser/ruby33.rb") }
 call = Prism.parse("1 + 2").value.statements.body.first

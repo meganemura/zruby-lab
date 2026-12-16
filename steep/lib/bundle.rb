@@ -12,6 +12,7 @@ if ARGV.first == "exec"
     File.directory?(candidate) ? candidate : path
   end
   at_exit do
+    require_relative "../minimal/loaded" if ENV["LAB_TYPED_DIR"]
     ast = $LOADED_FEATURES.find { |file| file.end_with?("/ast.rb") && file.include?("/ast-") }
     raise "Expected the locally installed ast gem" unless ast&.start_with?(to)
   end

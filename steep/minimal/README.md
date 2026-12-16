@@ -232,12 +232,27 @@ CORE_JOBS=2 steep/verify annotated
 steep/verify annotated commands files smoke
 steep/verify annotated cli options expectations checkfile
 steep/verify annotated compare-self
+steep/verify annotated bundle
 ```
 
 The first command runs `core` then `compare-self`. Each invocation builds
 the stage 26 files once in a fresh directory, without running the smaller
-stages or rebuilding ZRuby. Use the normal lab setup with LAB_FAST_LOAD
-and ZRUBY_RELAXED unset. The CRuby reference uses the upstream sources.
+stages or rebuilding ZRuby. Leave ZRUBY_RELAXED unset. The CRuby
+reference uses the upstream sources.
+
+The `bundle` stage runs the generated sources through the offline Bundler
+fixture. Generated Namespace and TypeName files take precedence over those
+in the installed RBS gem. The entry point and native extension must still
+come from the installation. The ZRuby bundle wrapper checks the generated
+files at exit for each Steep invocation.
+
+To combine annotations with the [experimental loader](../bench/README.md#investigating-startup),
+run `LAB_FAST_LOAD=1 steep/setup` first, then
+`LAB_FAST_LOAD=1 steep/verify annotated commands options`. Regenerate
+older CLI trees before enabling this mode. The generated Steep entry point
+handles the lazy parser require and takes precedence over the startup copy.
+A probe checks generated file coverage and lazy Ruby33 loading before
+the selected stages run.
 
 The `checkfile` stage sends multiple JSON lines to `checkfile --stdin`.
 It overwrites one input twice, introduces an unsaved Ruby file and changes

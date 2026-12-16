@@ -288,6 +288,19 @@ def annotate(path, src, sig)
   abort "Invalid Ruby in #{path}" unless tree.success?
   visitor.visit(tree.value)
   # Each slot still corresponds to one original source line after insertion.
+  if path == "steep"
+    # The generated entry point must also work with the lazy Prism overlay.
+    # Keep the replacement in one chunk for the backtrace line map.
+    index = lines.index(%Q{require "parser/ruby33"\n}) or raise "Unexpected parser require"
+    lines[index] = <<~RUBY
+      if ENV["LAB_FAST_LOAD"] == "1"
+        require "parser"
+        Parser.autoload :Ruby33, "parser/ruby33"
+      else
+        require "parser/ruby33"
+      end
+    RUBY
+  end
   origins = lines.each_with_index.flat_map { |chunk, index| [index + 1] * chunk.lines.size } if ENV["MINIMAL_CLI"] == "1"
   [lines.join, visitor.count, origins]
 end

@@ -87,7 +87,7 @@ steep/bin/core master
 REFERENCE=1 steep/bin/unit type_factory
 steep/bin/unit type_factory
 REFERENCE=1 steep/verify cli
-steep/verify annotated cli options expectations checkfile
+steep/verify annotated cli options expectations checkfile bundle
 INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_watch/'
 ```
 

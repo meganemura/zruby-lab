@@ -8,16 +8,19 @@ if [[ ${1:-} == annotated ]]; then
   out=$(mktemp -d "$PWD/.work/annotated.XXXXXXXX")
   echo "Generated files: $out"
   MINIMAL_CLI=1 ruby steep/minimal/build.rb .work/steep "$out" 26
+  if [[ ${LAB_FAST_LOAD:-0} == 1 ]]; then
+    LAB_TYPED_DIR="$out/26/cli" LAB_SCRIPT="$PWD/steep/test/startup.rb" steep/run
+  fi
   for stage in "$@"; do
     case "$stage" in
       core)
         ruby steep/minimal/unit.rb "$out/26/cli" "$out/26/unit"
         LAB_TYPED_DIR="$out/26/unit" steep/verify core
         ;;
-      compare-self|smoke|commands|files|cli|options|expectations|checkfile|daemon)
+      compare-self|smoke|commands|files|cli|options|expectations|checkfile|bundle|daemon)
         LAB_TYPED_DIR="$out/26/cli" steep/verify "$stage"
         ;;
-      *) echo "Expected core, compare-self, smoke, commands, files, cli, options, expectations, checkfile or daemon" >&2; exit 2 ;;
+      *) echo "Expected core, compare-self, smoke, commands, files, cli, options, expectations, checkfile, bundle or daemon" >&2; exit 2 ;;
     esac
   done
   exit 0

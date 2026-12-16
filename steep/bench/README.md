@@ -77,6 +77,22 @@ The annotated checker took 0.98 times the ordinary ZRuby time for a fresh
 check and 1.04 times for an edit. These small changes in opposite directions
 provide no clear evidence of a speedup from adding annotations.
 
+To repeat the one-file comparison with the experimental loader, prepare
+the [startup files](#investigating-startup) and regenerate the overlay with
+lazy parser support. Verify it first with
+`LAB_FAST_LOAD=1 steep/verify annotated commands options`. Set `out` to the
+directory printed after `Generated files`, then run
+
+```sh
+LAB_FAST_LOAD=1 LAB_TYPED_DIR="$out/26/cli" SAMPLES=3 steep/bin/bench check
+```
+
+With the loader enabled for both ZRuby configurations, the medians after
+warmup were 947.148 ms for CRuby, 3,708.709 ms for ZRuby and 3,894.727 ms
+for annotated ZRuby. The 130-file overlay took 1.05 times the ordinary
+ZRuby time in this run. The sample size is too small to infer a stable
+annotation cost.
+
 ## Example results
 
 On one x86-64 Linux host using CRuby 3.4.6, ZRuby 8e0a0dc ReleaseFast,
