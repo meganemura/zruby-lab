@@ -277,7 +277,9 @@ def annotate(path, src, sig)
   tree = Prism.parse(src)
   abort "Invalid Ruby in #{path}" unless tree.success?
   visitor.visit(tree.value)
-  [lines.join, visitor.count]
+  # Each slot still corresponds to one original source line after insertion.
+  origins = lines.each_with_index.flat_map { |chunk, index| [index + 1] * chunk.lines.size } if ENV["MINIMAL_CLI"] == "1"
+  [lines.join, visitor.count, origins]
 end
 
 def build(upstream, out, level, cache)
@@ -320,7 +322,8 @@ def build(upstream, out, level, cache)
     end
     # A stage may select a different slice of the same file. Reuse only
     # identical inputs within this build, keeping generated files separate.
-    typed, count = cache[[path, src]] ||= annotate(path, src, sig)
+    typed, count, origins = cache[[path, src]] ||= annotate(path, src, sig)
+    save_origins(out, path, origins) if level == 26 && origins
     total += count
     {"plain" => src, "typed" => typed}.each do |mode, source|
       file = "#{out}/#{mode}/#{path}.rb"
@@ -359,11 +362,17 @@ def prepare_project(root)
   File.write("#{root}/sig/skip/ignored.rbs", "class (")
 end
 
+def save_origins(dir, path, origins)
+  file = "#{dir}/origins/#{path}.rb"
+  FileUtils.mkdir_p(File.dirname(file))
+  File.write(file, origins.join("\n") + "\n")
+end
+
 def build_cli(upstream, dir)
   dest = File.join(dir, "cli")
   FileUtils.cp_r("#{dir}/typed/.", dest)
   extra = %w[
-    daemon cli drivers/check drivers/utils/driver_helper path_helper located_value thread_waiter
+    daemon daemon/configuration daemon/server cli drivers/check drivers/utils/driver_helper path_helper located_value thread_waiter
     type_inference/block_params type_inference/multiple_assignment type_inference/case_when locator
     services/stats_calculator server/custom_methods server/work_done_progress server/delay_queue
     server/master server/change_buffer server/base_worker server/worker_process server/spawn_launcher server/fork_launcher server/worker_launcher
@@ -378,7 +387,8 @@ def build_cli(upstream, dir)
     # Preserve the runner’s existing check driver compatibility patch.
     root = path == "steep/drivers/check" ? ".work/overlay" : upstream
     src = File.read("#{root}/lib/#{path}.rb")
-    typed, count = annotate(path, src, "#{upstream}/sig/#{path}.rbs")
+    typed, count, origins = annotate(path, src, "#{upstream}/sig/#{path}.rbs")
+    save_origins(dir, path, origins)
     File.write(file, typed)
     count
   end

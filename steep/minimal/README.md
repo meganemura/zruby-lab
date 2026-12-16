@@ -171,9 +171,10 @@ GitHub Actions annotations with colors disabled. No server is started.
 
 Set `MINIMAL_CLI=1` with stage 26 to run the full Steep executable
 on CRuby, ordinary lab ZRuby and ZRuby with an annotated overlay.
-The overlay adds 41 files covering the CLI, drivers, type inference,
-worker launchers, target selection, the master and type check workers.
-Together with the subset this gives 125 files and 1,989 annotated method
+The overlay adds 43 files covering the CLI, drivers, type inference,
+worker launchers, target selection, the master, type check workers and
+the daemon configuration and server.
+Together with the subset this gives 127 files and 2,014 annotated method
 definitions. Remaining dependencies load from the normal lab setup.
 
 The generator preserves the lab's Check patch and types its unused targets
@@ -211,6 +212,7 @@ from the stored expectations. The other 43 returned 0.
 ```sh
 CORE_JOBS=2 steep/verify annotated
 steep/verify annotated commands smoke
+steep/verify annotated cli options expectations
 steep/verify annotated compare-self
 ```
 
@@ -218,6 +220,25 @@ The first command runs `core` then `compare-self`. Each invocation builds
 the stage 26 files once in a fresh directory, without running the smaller
 stages or rebuilding ZRuby. Use the normal lab setup with LAB_FAST_LOAD
 and ZRUBY_RELAXED unset. The CRuby reference uses the upstream sources.
+
+The `cli` stage drives the annotated executable from upstream CLI and
+checkfile tests. Use `REFERENCE=1 steep/verify cli` for the corresponding
+CRuby run. The `options` and `expectations` stages compare both engines
+directly, including exit codes. The generator records the source line
+for each generated line under `26/origins`. The options comparison uses
+these maps to account for inserted annotations in exception backtraces.
+It keeps the raw streams alongside the normalized output. The expectations
+comparison includes a Unicode filename, stdin overlays and stale diagnostics.
+
+The upstream CLI suite includes 48 CLI tests and 11 checkfile tests.
+The three binstub tests run in the bundle stage. Watch and query tests
+poll for changes, so their assertion totals depend on the number of
+polls. Use pass, failure, error and skip counts for those comparisons.
+Run `steep/verify annotated daemon` under a supervisor that reaps orphaned
+processes. With Steep 212eb6f, all 14 daemon tests passed on CRuby
+and on the 127-file ZRuby overlay, with 75 assertions per engine.
+The 59 CLI and checkfile tests also passed on both engines using the
+earlier 125-file overlay on ZRuby.
 
 The CLI, smoke and self-check stages use `26/cli`. The self-check
 runs the annotated checker on the original Steep checkout. Its
@@ -230,7 +251,7 @@ Group path enumeration allows an explicit false value for
 
 Core tests use a separate copy under `26/unit`. Several upstream tests
 pass partial objects that violate production signatures. The generator
-in [unit.rb](unit.rb) adjusts only annotation comments in 14 of the 125 files in this copy.
+in [unit.rb](unit.rb) adjusts only annotation comments in 14 of the 127 files in this copy.
 Examples include missing worker streams and progress reporters,
 StringIO output, a nil typing context, symbol keys for AST nodes,
 and a missing node when consuming parameters from `foo()`. A missing annotation

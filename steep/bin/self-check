@@ -8,7 +8,7 @@ if [[ ${LAB_SIGNATURES_READY:-0} != 1 ]]; then
 fi
 if (( $# == 0 )); then set -- --validate=library --severity=error; fi
 if [[ ${REFERENCE:-0} == 1 ]]; then
-  exec ruby -rbundler -Ilib exe/steep check -j1 "$@"
+  exec ruby -rbundler -Ilib exe/steep check -j1 --no-daemon "$@"
 fi
 export LAB_SCRIPT="$lab/steep/lib/self_check.rb"
-exec "$lab/steep/run" check -j1 "$@"
+exec "$lab/steep/run" check -j1 --no-daemon "$@"

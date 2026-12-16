@@ -5,9 +5,17 @@ work=$lab/.work
 [[ ${LAB_TESTS_READY:-0} == 1 ]] || "$lab/steep/bin/prepare-tests"
 cd "$work/steep"
 if [[ ${INTEGRATION:-0} == 1 ]]; then
-  mkdir -p "$work/bin"
-  ln -sfn "$lab/steep/run" "$work/bin/steep"
-  export PATH="$work/bin:$PATH"
+  if [[ ${REFERENCE:-0} == 1 ]]; then
+    # Expression tests load the checkout Steepfile and its locked signatures.
+    source "$lab/steep/lib/signatures.sh"
+    # The upstream --steep-command test invokes a second steep via PATH.
+    export PATH="$work/steep/exe:$PATH"
+    export RUBYLIB="$work/steep/lib${RUBYLIB:+:$RUBYLIB}"
+  else
+    mkdir -p "$work/bin"
+    ln -sfn "$lab/steep/run" "$work/bin/steep"
+    export PATH="$work/bin:$PATH"
+  fi
   exec ruby -Ilib "$lab/steep/test/integration.rb" "$@"
 fi
 if [[ ${REFERENCE:-0} == 1 ]]; then

@@ -81,6 +81,8 @@ steep/bin/smoke and
 steep/bin/core master
 REFERENCE=1 steep/bin/unit type_factory
 steep/bin/unit type_factory
+REFERENCE=1 steep/verify cli
+steep/verify annotated cli options expectations
 INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_watch/'
 ```
 
@@ -93,13 +95,20 @@ the machine-specific prefix of the RBS core path. The two-worker check in
 order to vary. The diagnostics themselves are compared byte for byte.
 Smoke comparisons include the random success emoji.
 
+The CLI integration tests run under a CRuby test driver. The default
+subprocess is ZRuby. Use `REFERENCE=1 steep/verify cli` to exercise the
+upstream CRuby executable with the locked signatures. The reference
+runner keeps the host library search path available under Bundler and
+uses the upstream executable for workers invoked through PATH.
+
 The options stage checks each exit code against an expected value (0, 1
 or 2). It compares stdout verbatim. For stderr it normalizes the missing
 configuration timestamp, installation paths and runtime locations for
 builtins and OptionParser. It keeps exception messages, frame order, method labels and the Ruby source lines
 in Steep and the user's Steepfile. Raw streams remain under `.work/`.
 
-Self-check normalizes Prism installation paths, logger timestamps and
+Self-check passes `--no-daemon` so a server started by another test cannot
+supply the result for the checkout. It normalizes Prism installation paths, logger timestamps and
 process IDs. It validates the four possible success emoji before comparing
 the remaining text. With no extra arguments it requires both engines to
 report success, exit zero and use the locked signatures without fallback.

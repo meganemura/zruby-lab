@@ -14,10 +14,10 @@ if [[ ${1:-} == annotated ]]; then
         ruby steep/minimal/unit.rb "$out/26/cli" "$out/26/unit"
         LAB_TYPED_DIR="$out/26/unit" steep/verify core
         ;;
-      compare-self|smoke|commands)
+      compare-self|smoke|commands|cli|options|expectations|daemon)
         LAB_TYPED_DIR="$out/26/cli" steep/verify "$stage"
         ;;
-      *) echo "Expected core, compare-self, smoke or commands" >&2; exit 2 ;;
+      *) echo "Expected core, compare-self, smoke, commands, cli, options, expectations or daemon" >&2; exit 2 ;;
     esac
   done
   exit 0

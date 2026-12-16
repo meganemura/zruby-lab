@@ -9,7 +9,16 @@ root = File.join(work, "runtime/test")
 %w[cli cli/checkfile daemon langserver lsp].each { |name| require File.join(root, "#{name}_test.rb") }
 
 module LabCLI
+  # Bundler.with_unbundled_env can drop host stdlib paths for a relocated Ruby.
+  HOST_LIB = ENV["RUBYLIB"]
+
+  def env_vars
+    return super unless ENV["REFERENCE"] == "1"
+    {"RUBYLIB" => HOST_LIB}.merge(super)
+  end
+
   def steep
+    return [RbConfig.ruby, "-rbundler", File.expand_path("../../.work/steep/exe/steep", __dir__)] if ENV["REFERENCE"] == "1"
     [File.expand_path("../run", __dir__)]
   end
 end
