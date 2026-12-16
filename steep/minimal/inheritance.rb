@@ -133,3 +133,8 @@ if defined?(Steep::TypeInference::TypeEnv)
   require_relative "flow"
   FlowChecks.run(factory, checker)
 end
+
+if defined?(Steep::Services::FileLoader)
+  require_relative "project"
+  ProjectChecks.run(Pathname(ARGV.fetch(0)).dirname + "project")
+end

@@ -139,9 +139,9 @@ module FlowChecks
     end
   end
 
-  def self.check_file(text, factory, checker, resolver)
+  def self.check_file(text, factory, checker, resolver, path: Pathname("formatter.rb"))
     service = Steep::Services::TypeCheckService
-    source = Steep::Source.parse(text, path: Pathname("formatter.rb"), factory: factory)
+    source = Steep::Source.parse(text, path: path, factory: factory)
     typing = service.type_check(source: source, subtyping: checker, constant_resolver: resolver, cursor: nil)
     ignores = Steep::Source::IgnoreRanges.new(ignores: source.ignores)
     service::SourceFile.with_typing(path: source.path, content: text, node: source.node, typing: typing, ignores: ignores)

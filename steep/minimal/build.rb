@@ -26,7 +26,9 @@ LAYERS = [
   %w[steep/module_helper ast/annotation steep/annotation_parser steep/source type_inference/method_call
      index/source_index type_inference/context steep/typing type_inference/logic_type_interpreter],
   %w[ast/node/type_application ast/node/type_assertion steep/annotations_helper steep/method_name ast/annotation/collection type_inference/type_env_builder],
-  %w[ast/ignore source/ignore_ranges services/type_check_service]
+  %w[ast/ignore source/ignore_ranges services/type_check_service],
+  %w[diagnostic/result_printer2 diagnostic/lsp_formatter steep/project project/pattern project/options project/group project/target project/dsl services/file_loader],
+  %w[services/content_change services/signature_service]
 ]
 
 def collect(members, scope, signatures, imports)
@@ -113,6 +115,14 @@ class Annotate < Prism::Visitor
     # Use the implementation keyword defaults where overloads require different groups.
     if @scope == %w[Steep Interface Builder Config] && name == :initialize
       signatures = ["(self_type: AST::Types::t?, ?class_type: AST::Types::t?, ?instance_type: AST::Types::t?, variable_bounds: Hash[Symbol, AST::Types::t?]) -> void"]
+    elsif @scope == %w[Steep Project DSL LibraryOptions] && name == :library_configured?
+      # No library directive leaves @library_configured unset.
+      signatures = ["() -> bool?"]
+    elsif @scope == %w[Steep Diagnostic Ruby MultipleAssignmentConversionError] && name == :initialize
+      # Direct @node assignment shares the nullable storage declared by Base.
+      signatures = signatures.map { |sig| sig.sub("node: Parser::AST::Node,", "node: Parser::AST::Node?,") }
+    elsif @scope == %w[Steep Diagnostic Ruby IncompatibleArgumentForwarding] && name == :initialize
+      signatures = ["(method_name: Symbol, node: Parser::AST::Node, ?params_pair: [Interface::Function::Params, Interface::Function::Params]?, ?block_pair: [Interface::Block?, Interface::Block?]?, result: Subtyping::Result::t) -> void"]
     elsif @scope == %w[Steep AST Annotation Collection] && name == :var_type
       signatures = ["(?lvar: Symbol?, ?ivar: Symbol?, ?const: RBS::TypeName?) -> Types::t?"]
     elsif @scope == %w[Steep AnnotationParser SyntaxError] && name == :initialize
@@ -183,8 +193,14 @@ def annotate(path, src, sig)
   end
   if path == "steep/diagnostic/ruby"
     scope = %w[Steep Diagnostic Ruby]
-    signatures[[scope + ["InvalidIgnoreComment"], :instance, :header_line]] ||=
-      signatures.fetch([scope + ["Base"], :instance, :header_line])
+    %w[InvalidIgnoreComment ProcHintIgnored RBSError LibraryRBSError].each do |name|
+      signatures[[scope + [name], :instance, :header_line]] ||= signatures.fetch([scope + ["Base"], :instance, :header_line])
+    end
+    %w[UnexpectedError LibraryRBSError].each do |name|
+      signatures[[scope + [name], :instance, :detail_lines]] ||= signatures.fetch([scope + ["Base"], :instance, :detail_lines])
+    end
+    signatures[[scope + ["FalseAssertion"], :reader, :node]] ||= signatures.fetch([scope + ["Base"], :reader, :node])
+    signatures[[scope + ["ProcHintIgnored"], :reader, :block_node]] ||= ["nil"]
     # These upstream readers have no assignment or corresponding signature.
     %i[method_name method_type].each do |reader|
       signatures[[%w[Steep Diagnostic Ruby InsufficientKeywordArguments], :reader, reader]] ||= ["nil"]
@@ -203,6 +219,9 @@ def build(upstream, out, level, cache)
     next name if name.start_with?("rbs/", "steep/")
     name.include?("/") ? "steep/#{name}" : "steep/ast/types/#{name}"
   end
+  if level >= 22
+    files.insert(files.index("steep/diagnostic/ruby"), files.delete("steep/diagnostic/result_printer2"))
+  end
   files << files.delete("steep/type_construction") if level >= 20
   total = 0
   files.each do |path|
@@ -218,8 +237,20 @@ def build(upstream, out, level, cache)
       names = src.lines.find { |line| line.start_with?("    SPECIAL_LVAR_NAMES = ") } or raise
       src = "module Steep\n  class TypeConstruction\n#{names}  end\nend\n"
     end
+    if path == "steep/diagnostic/lsp_formatter"
+      error = src.lines.find { |line| line.start_with?("      ERROR = ") } or raise
+      src = "module Steep\n  module Diagnostic\n    class LSPFormatter\n#{error}    end\n  end\nend\n"
+    end
     if path == "steep/diagnostic/ruby"
-      src = selected_diagnostics(src, level)
+      if level < 22
+        src = selected_diagnostics(src, level)
+      else
+        # All diagnostic subclasses in this revision inherit directly from Base.
+        src = src.sub(/^      ALL = ObjectSpace.*?^      end$/m) do |registry|
+          registry = registry.lines.map { |line| "  " + line }.join
+          "      if RUBY_ENGINE == \"zruby\"\n        ALL = Base.subclasses\n      else\n#{registry}\n      end"
+        end
+      end
     end
     # A stage may select a different slice of the same file. Reuse only
     # identical inputs within this build, keeping generated files separate.
@@ -235,6 +266,33 @@ def build(upstream, out, level, cache)
   puts "Stage #{level}: #{files.size} files, #{total} annotated method definitions"
 end
 
+def prepare_project(root)
+  FileUtils.mkdir_p(["lib/skip", "sig/skip", "lib/sub", "sig/sub", "tasks"].map { |dir| File.join(root, dir) })
+  File.write("#{root}/Steepfile", <<~STEEP)
+    target :app do
+      check "lib"
+      ignore "lib/skip"
+      signature "sig"
+      ignore_signature "sig/skip"
+      group :sub do
+        check "lib/sub"
+        signature "sig/sub"
+      end
+    end
+    target :tasks do
+      library "pathname"
+      check "tasks"
+    end
+  STEEP
+  File.write("#{root}/lib/formatter.rb", "class Formatter; def format(value); value; end; end\n")
+  File.write("#{root}/sig/formatter.rbs", "class Formatter < Object\n  def format: (Integer) -> String\nend\n")
+  File.write("#{root}/lib/sub/good.rb", "class Good; def format(value); value.to_s; end; end\n")
+  File.write("#{root}/sig/sub/good.rbs", "class Good\n  def format: (Integer) -> String\nend\n")
+  File.write("#{root}/tasks/build.rb", "1\n")
+  File.write("#{root}/lib/skip/ignored.rb", "def (")
+  File.write("#{root}/sig/skip/ignored.rbs", "class (")
+end
+
 upstream, out, *stages = ARGV
 valid = (1..LAYERS.size).map(&:to_s)
 stages = valid if stages.empty?
@@ -244,4 +302,8 @@ unless (stages - valid).empty?
 end
 File.write("#{out}/stages", stages.join("\n") + "\n")
 cache = {}
-stages.each { |stage| build(upstream, "#{out}/#{stage}", stage.to_i, cache) }
+stages.each do |stage|
+  dir = File.join(out, stage)
+  build(upstream, dir, stage.to_i, cache)
+  prepare_project(File.join(dir, "project")) if stage.to_i >= 22
+end

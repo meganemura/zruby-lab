@@ -142,6 +142,10 @@ if defined?(Steep::Subtyping::Check)
       yield
     end
     def self.debug(*_args) = nil
+    def self.info(*_args) = nil
+    def self.measure(_label) = yield
+    def self.measure2(_label) = yield(self)
+    def self.sample(_label) = yield
     def self.log_error(error) = raise(error)
   end
 

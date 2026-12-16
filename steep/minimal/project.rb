@@ -1,0 +1,66 @@
+module ProjectChecks
+  def self.run(root)
+    project = Steep::Project.new(steepfile_path: root + "Steepfile")
+    Steep::Project::DSL.parse(project, project.steepfile_path.read)
+    target, tasks = project.targets
+    raise unless target.name == :app && tasks.name == :tasks
+    raise unless target.target_options.nil? && tasks.target_options.libraries == ["pathname"]
+    loader = Steep::Services::FileLoader.new(base_dir: project.base_dir)
+    paths = loader.each_path_in_target(target).to_a.sort
+    puts [target.name, paths.map(&:to_s), target.code_diagnostics_config.size].inspect
+    raise unless paths.map(&:to_s) == %w[lib/formatter.rb lib/sub/good.rb sig/formatter.rbs sig/sub/good.rbs]
+    raise unless loader.each_path_in_target(tasks).map(&:to_s) == ["tasks/build.rb"]
+    raise unless project.group_for_source_path(root + "lib/sub/good.rb").name == :sub
+    raise unless project.group_for_signature_path(root + "sig/sub/good.rbs").name == :sub
+    raise if project.target_for_path(root + "lib/skip/ignored.rb") || project.target_for_path(root + "sig/skip/ignored.rbs")
+
+    raise unless target.code_diagnostics_config.size == 57
+    raise unless target.code_diagnostics_config[Steep::Diagnostic::Ruby::MethodBodyTypeMismatch] == :error
+    puts Steep::Diagnostic::Ruby::ALL.map(&:name).sort.inspect
+    signatures, sources = paths.partition { |path| project.target_for_signature_path(path) }
+    env_loader = target.new_env_loader
+    signatures.each { |path| env_loader.add(path: root + path) }
+    env = RBS::Environment.from_loader(env_loader).resolve_type_names
+    definitions = RBS::DefinitionBuilder.new(env: env)
+    factory = Steep::AST::Types::Factory.new(builder: definitions)
+    builder = Steep::Interface::Builder.new(factory, implicitly_returns_nil: target.implicitly_returns_nil)
+    checker = Steep::Subtyping::Check.new(builder: builder)
+    resolver = RBS::Resolver::ConstantResolver.new(builder: definitions)
+    sources.each do |path|
+      file = FlowChecks.check_file((root + path).read, factory, checker, resolver, path: path)
+      verify(file, path, path.to_s == "lib/formatter.rb" ? %w[::Integer ::String] : nil)
+    end
+    incremental(project, target, paths) if defined?(Steep::Services::SignatureService)
+  end
+
+  def self.verify(file, path, mismatch)
+    raise unless file.path == path && file.typing
+    errors = file.diagnostics
+    raise path.to_s unless errors.map(&:diagnostic_code) == (mismatch ? ["Ruby::MethodBodyTypeMismatch"] : [])
+    raise if mismatch && [errors.first.actual.to_s, errors.first.expected.to_s] != mismatch
+    puts [path.to_s, errors.map { |d| [d.diagnostic_code, d.location.source, d.full_message] }].inspect
+  end
+
+  def self.incremental(project, target, paths)
+    service = Steep::Services::TypeCheckService.new(project: project)
+    change = Steep::Services::ContentChange
+    changes = paths.to_h { |path| [path, [change.string(project.absolute_path(path).read)]] }
+    service.update(changes: changes)
+    path = Pathname("lib/formatter.rb")
+    verify(service.typecheck_source(path: path, target: target), path, %w[::Integer ::String])
+    fixed = project.absolute_path(path).read.sub("; value;", "; value.to_s;")
+    service.update(changes: {path => [change.string(fixed)]})
+    verify(service.typecheck_source(path: path, target: target), path, nil)
+
+    signature = Pathname("sig/formatter.rbs")
+    original = project.absolute_path(signature).read
+    service.update(changes: {signature => [change.string(original.sub("-> String", "-> Integer"))]})
+    file = service.typecheck_source(path: path, target: target)
+    verify(file, path, %w[::String ::Integer])
+    raise unless file.content == fixed
+    service.update(changes: {signature => [change.string(original)]})
+    verify(service.typecheck_source(path: path, target: target), path, nil)
+    good = Pathname("lib/sub/good.rb")
+    verify(service.typecheck_source(path: good, target: target), good, nil)
+  end
+end

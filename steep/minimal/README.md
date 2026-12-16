@@ -5,7 +5,7 @@ and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
 
 ```sh
 steep/verify minimal
-steep/bin/minimal 18 19 20 21
+steep/bin/minimal 18 19 20 21 22 23
 BENCH=1 steep/bin/minimal 6
 ```
 
@@ -36,8 +36,10 @@ stages. The full runner remains independent.
 | 19 | Steep source parser, typing and branch refinement | 56 | 943 |
 | 20 | Full TypeConstruction source and method body inference | 62 | 1,117 |
 | 21 | Class definitions, return types and ignore comments | 65 | 1,167 |
+| 22 | Steepfile, targets, groups and file loading | 74 | 1,331 |
+| 23 | Incremental Ruby and RBS updates | 76 | 1,382 |
 
-The last stage includes 1,131 definitions from Steep and 36 from RBS.
+The last stage includes 1,346 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
 by type variable bounds.
@@ -56,7 +58,7 @@ substitution through a generic superclass. Compare verdicts and failure
 paths across engines. Four type parameters also round-trip through the
 Steep factory with their names and variances intact.
 
-Stages 13–21 load the RBS 4.3.0 library and its native extension. ZRuby
+Stages 13–23 load the RBS 4.3.0 library and its native extension. ZRuby
 uses the pinned dependencies and boot adapters from the lab setup. The
 counts above cover the generated files only. Both RBS namespace and type
 name sources must come from the generated tree exactly once. The rest
@@ -120,6 +122,27 @@ and cover undeclared, missing and wrong-arity methods plus an endless
 definition. Compare raw errors with `SourceFile#diagnostics` after applying
 matching, mismatched, redundant and range-based ignore comments. This stage
 uses a prebuilt signature environment and does not load a Steepfile.
+
+Stage 22 parses a generated Steepfile with two targets and a nested group.
+Overlapping patterns must yield each file once. Excluded directories
+contain deliberately invalid Ruby and RBS. The app target loads core RBS
+and the selected project signatures, then checks both Ruby files.
+The tasks target tests file selection and the pathname library setting.
+
+This stage loads all Ruby diagnostics. ZRuby uses `Base.subclasses` in
+place of `ObjectSpace.each_object`. All 57 classes inherit directly from
+Base at this revision. Compare their sorted names with CRuby and check
+the severity of MethodBodyTypeMismatch. Only the ERROR constant is needed
+from LSPFormatter. The generated annotations allow nil for an unset
+`library_configured?` and shared node storage. The forwarding diagnostic
+uses optional keywords, losing the exclusivity of the upstream overloads.
+
+Stage 23 keeps one TypeCheckService alive across edits. Returning an
+Integer where String is declared produces a diagnostic. Editing the Ruby
+body to call `to_s` clears it. Changing only the RBS return type to Integer
+reverses the expected and actual types while preserving the edited body.
+Restoring the signature clears the error again. The harness calls the
+service directly and explicitly rechecks files after each update.
 
 The generator also handles Class.new and Struct.new blocks assigned
 to constants, and module functions. It uses local String signatures
