@@ -17,10 +17,10 @@ if [[ ${1:-} == annotated ]]; then
         ruby steep/minimal/unit.rb "$out/26/cli" "$out/26/unit"
         LAB_TYPED_DIR="$out/26/unit" steep/verify core
         ;;
-      compare-self|smoke|commands|files|cli|options|expectations|checkfile|bundle|daemon)
+      compare-self|smoke|commands|files|cli|options|expectations|groups|checkfile|bundle|daemon)
         LAB_TYPED_DIR="$out/26/cli" steep/verify "$stage"
         ;;
-      *) echo "Expected core, compare-self, smoke, commands, files, cli, options, expectations, checkfile, bundle or daemon" >&2; exit 2 ;;
+      *) echo "Expected core, compare-self, smoke, commands, files, cli, options, expectations, groups, checkfile, bundle or daemon" >&2; exit 2 ;;
     esac
   done
   exit 0
@@ -46,7 +46,7 @@ for stage in "$@"; do
       steep/bin/compare version
       steep/bin/compare check -e '1 + "s"'
       ;;
-    options|expectations|checkfile) ruby "steep/test/$stage.rb" ;;
+    options|expectations|groups|checkfile) ruby "steep/test/$stage.rb" ;;
     commands)
       steep/bin/compare project
       steep/bin/compare annotations
@@ -60,6 +60,6 @@ for stage in "$@"; do
     cli)
       INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_(check_|version|annotations|stats_|ci_jobs|jobs_count|query_|watch|steep_command_option)|^CLI::CheckfileTest#/'
       ;;
-    *) echo "Unknown stage: $stage (quick, minimal, options, expectations, checkfile, commands, core, smoke, files, bundle, cli, daemon, compare-self)" >&2; exit 2 ;;
+    *) echo "Unknown stage: $stage (quick, minimal, options, expectations, groups, checkfile, commands, core, smoke, files, bundle, cli, daemon, compare-self)" >&2; exit 2 ;;
   esac
 done

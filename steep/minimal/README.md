@@ -230,7 +230,7 @@ exit codes can be traced even when the progress lines interleave.
 ```sh
 CORE_JOBS=2 steep/verify annotated
 steep/verify annotated commands files smoke
-steep/verify annotated cli options expectations checkfile
+steep/verify annotated cli options expectations groups checkfile
 steep/verify annotated compare-self
 steep/verify annotated bundle
 ```
@@ -253,6 +253,15 @@ older CLI trees before enabling this mode. The generated Steep entry point
 handles the lazy parser require and takes precedence over the startup copy.
 A probe checks generated file coverage and lazy Ruby33 loading before
 the selected stages run.
+
+The `groups` stage uses a fresh copy of the same project layout as stage
+22. It adds a bad method call to the tasks target and an unknown type to
+the app.sub signatures. Eight checks compare diagnostics, stderr and exit
+status. For example, `--group=app` reports just the formatter error while
+`--group=app.*` also reports the subgroup signature error. Combining
+`--group=tasks` with `--validate=project` includes the subgroup signature
+error without checking the app's Ruby files. Only the random success
+emoji is normalized. The raw streams stay in the output directory.
 
 The `checkfile` stage sends multiple JSON lines to `checkfile --stdin`.
 It overwrites one input twice, introduces an unsaved Ruby file and changes
