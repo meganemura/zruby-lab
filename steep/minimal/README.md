@@ -212,16 +212,24 @@ CRuby, set `out` to the directory printed by the minimal runner and run
 LAB_TYPED_DIR="$out/26/cli" steep/bin/smoke
 ```
 
-With the 125-file overlay and Steep 212eb6f, all 45 smoke projects
+With the 130-file overlay and Steep 212eb6f, all 45 smoke projects
 matched CRuby on stdout, stderr and exit status. Both engines returned
 1 for diagnostics-ruby-unsat and enumerator because of differences
-from the stored expectations. The other 43 returned 0.
+from the stored expectations. Both reported `Ruby::UnsatisfiableConstraint`
+with different type variable numbers than the fixtures. The first project
+printed `A(1)` and `B(2)` where the fixture has `A(2)` and `B(3)`. The second
+printed `U(5)` in b.rb where the fixture has `U(3)`. The comparison retains
+these numbers. The other 43 projects returned 0.
+
+Set `SMOKE_JOBS=4` to compare four projects concurrently. Each output
+directory is printed alongside its project name so the raw streams and
+exit codes can be traced even when the progress lines interleave.
 
 ### Annotated verification
 
 ```sh
 CORE_JOBS=2 steep/verify annotated
-steep/verify annotated commands smoke
+steep/verify annotated commands files smoke
 steep/verify annotated cli options expectations
 steep/verify annotated compare-self
 ```
@@ -230,6 +238,13 @@ The first command runs `core` then `compare-self`. Each invocation builds
 the stage 26 files once in a fresh directory, without running the smaller
 stages or rebuilding ZRuby. Use the normal lab setup with LAB_FAST_LOAD
 and ZRUBY_RELAXED unset. The CRuby reference uses the upstream sources.
+
+The `files` stage compares separate disposable project trees after running
+each engine. It checks that `init` refuses to replace an existing Steepfile
+(exit 1) until given `--force`, including a path with spaces and Japanese
+characters. The deprecated `vendor --clean` must leave that file intact.
+It also checks binstub creation, skip, overwrite, and custom output and root
+paths. Both generated scripts must be executable.
 
 The `cli` stage drives the annotated executable from upstream CLI and
 checkfile tests. Use `REFERENCE=1 steep/verify cli` for the corresponding

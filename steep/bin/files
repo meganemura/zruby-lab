@@ -14,6 +14,20 @@ for engine in cruby zruby; do
   fi
   "${cmd[@]}" init >init.out 2>init.err
   test -s Steepfile
+  mkdir config
+  custom="config/別の Steepfile"
+  echo '# keep me' >"$custom"
+  status=0
+  "${cmd[@]}" init --steepfile="$custom" >existing.out 2>existing.err || status=$?
+  test "$status" = 1
+  grep -qx '# keep me' "$custom"
+  "${cmd[@]}" init --steepfile="$custom" --force >overwrite.out 2>overwrite.err
+  cmp Steepfile "$custom"
+
+  "${cmd[@]}" vendor --clean config >vendor.out 2>vendor.err
+  grep -q 'deprecated' vendor.out
+  cmp Steepfile "$custom"
+
   "${cmd[@]}" binstub >generate.out 2>generate.err
   test -x bin/steep
   cp bin/steep generated
@@ -23,5 +37,8 @@ for engine in cruby zruby; do
   "${cmd[@]}" binstub --force >force.out 2>force.err
   test -x bin/steep
   cmp bin/steep generated
+  "${cmd[@]}" binstub --output=tools/bin/check --root=config >custom.out 2>custom.err
+  test -x tools/bin/check
+  grep -Fq '/../../config)' tools/bin/check
 done
 diff -ru "$out/cruby" "$out/zruby"
