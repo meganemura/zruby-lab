@@ -253,7 +253,9 @@ directly, including exit codes. The generator records the source line
 for each generated line under `26/origins`. The options comparison uses
 these maps to account for inserted annotations in exception backtraces.
 It keeps the raw streams alongside the normalized output. The expectations
-comparison includes a Unicode filename, stdin overlays and stale diagnostics.
+comparison includes a Unicode filename, stdin overlays, stale diagnostics
+and seven warning ranges for deprecated RBS names. The alias fixture
+exercises current RBS resolution independently of the upstream skip.
 
 The upstream CLI suite includes 48 CLI tests and 11 checkfile tests.
 The three binstub tests run in the bundle stage. Watch and query tests

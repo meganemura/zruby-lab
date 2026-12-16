@@ -51,7 +51,7 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 | --- | --- |
 | quick | VM regressions, file operations, Psych, RBS, Unicode source locations, union types and CLI output |
 | options | Compare help, command and argument errors, and missing or invalid Steepfiles |
-| expectations | Save, replay and refresh YAML, check stale diagnostics and compare JSON from stdin on a Unicode path |
+| expectations | Compare YAML replay, stale diagnostics, deprecated RBS aliases and JSON from stdin on a Unicode path |
 | commands | Compare project, annotations, CSV stats, validate, GitHub diagnostics and a two-worker check |
 | bundle | Run bundle install --local, bundle exec, the generated bin/steep and upstream binstub tests |
 | daemon | Run upstream DaemonTest with the CRuby test driver and ZRuby CLI |
@@ -247,7 +247,15 @@ because their outputs differed from the stored expectations.
 
 Across targeted runs, the 54 full suites and selected MasterTest cases yielded 1,210 tests and 5,422
 assertions per engine, with no failures or errors. Both skipped one
-validation case for changed RBS alias resolution. The CLI stage passed
+validation case for changed RBS alias resolution. The separate `expectations`
+stage checks [deprecated type names](steep/test/aliases.rbs) with RBS 4.3.0.
+Class and module alias references report the original names while their
+ranges cover the aliases in the source. The type alias keeps its own name.
+All seven warnings must replay successfully. Replacing the two resolved
+names with the alias names in a separate YAML file must give exit 1 with
+two missing and two unexpected diagnostics.
+
+The CLI stage passed
 48 CLI tests and 11 checkfile tests with the ZRuby subprocess. The three
 additional binstub tests passed on both engines in the bundle stage.
 All 14 daemon tests passed with 75 assertions under a Linux child subreaper.

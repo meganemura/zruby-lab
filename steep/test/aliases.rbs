@@ -1,0 +1,13 @@
+%a{deprecated} class OldRecord end
+%a{deprecated} module OldFeature end
+
+%a{deprecated} class RecordAlias = OldRecord
+%a{deprecated} module FeatureAlias = OldFeature
+%a{deprecated} type old_key = String
+
+class AliasClient
+  def record: () -> OldRecord
+  def feature: () -> OldFeature
+  def both: () -> Array[RecordAlias | FeatureAlias]
+  type key = old_key
+end
