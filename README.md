@@ -57,7 +57,7 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 | daemon | Run upstream DaemonTest with the CRuby test driver and ZRuby CLI |
 | files | Compare init and binstub generation, skip and overwrite in isolated directories |
 | cli | Drive ZRuby subprocesses from upstream CLI and checkfile tests using CRuby |
-| core | Compare Minitest totals for each batch in [core-suites](steep/test/core-suites) |
+| core | Compare per-test outcomes, assertion counts and Minitest totals for each batch in [core-suites](steep/test/core-suites) |
 | smoke | Compare stdout, stderr and status for upstream smoke projects, one worker per project |
 | compare-self | Type-check Steep's source with its frozen RBS collection, downloading signatures on first use |
 
@@ -66,11 +66,19 @@ Re-running `steep/setup` reuses downloaded gems and each native extension
 when the compiler version, flags and preprocessed C sources match.
 Builds, test copies and raw comparison outputs stay in the ignored `.work/`.
 
+The core stage runs longer batches first. Each engine records the suite,
+test name, result code and assertion count in a local file. The runner
+compares sorted records and checks their count against the summary.
+Use `steep/bin/core NAME` to rerun a single listed suite on both engines.
+The master entry selects 14 tests covering worker dispatch, progress,
+file broadcasts and database queries. It does not run the full MasterTest.
+
 For individual checks use the commands in `steep/bin/`.
 
 ```sh
 steep/bin/compare check -e '1 + "s"'
 steep/bin/smoke and
+steep/bin/core master
 REFERENCE=1 steep/bin/unit type_factory
 steep/bin/unit type_factory
 INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_watch/'
@@ -223,7 +231,7 @@ stderr and exit status with one worker. Of these, 43 exited successfully.
 Both engines returned status 1 for diagnostics-ruby-unsat and enumerator
 because their outputs differed from the stored expectations.
 
-Across targeted runs, the 54 core and worker suites yielded 1,183 tests and 5,162
+Across targeted runs, the 54 full suites and selected MasterTest cases yielded 1,197 tests and 5,320
 assertions per engine, with no failures or errors. Both skipped one
 validation case for changed RBS alias resolution. The CLI stage passed
 48 CLI tests and 11 checkfile tests with the ZRuby subprocess. The three

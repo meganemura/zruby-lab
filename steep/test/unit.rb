@@ -9,4 +9,15 @@ cases = ARGV.empty? ? Dir.glob("#{root}/**/*_test.rb").sort : ARGV.map { |name| 
 ARGV.replace(["--seed", "42"])
 ARGV.push("-n", ENV.fetch("TEST_NAME")) if ENV["TEST_NAME"]
 cases.each { |file| require file }
+if ENV["LAB_CASES"]
+  module LabCaseResults
+    def record(result)
+      File.open(ENV.fetch("LAB_CASES"), "a") do |io|
+        io.puts [result.klass, result.name, result.result_code, result.assertions].join("\t")
+      end
+      super
+    end
+  end
+  Minitest::CompositeReporter.prepend(LabCaseResults)
+end
 exit(Minitest.run(ARGV) ? 0 : 1)
