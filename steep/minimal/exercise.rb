@@ -126,3 +126,44 @@ if defined?(Steep::Subtyping::Cache)
   raise if cache[open_relation, nil, nil, nil, {X: optional}]
   puts [cache.ground_subtypes.size, cache.subtypes.size, cache.no_subtype_cache?].inspect
 end
+
+if defined?(Steep::Subtyping::Check)
+  module Steep
+    def self.logger = self
+    def self.tagged(_tag)
+      yield
+    end
+    def self.debug = nil
+  end
+
+  class RootNames < Steep::AST::Types::Factory
+    def env = self
+    def normalize_module_name(name)
+      raise unless name.namespace.absolute?
+      name
+    end
+  end
+  builder = Steep::Interface::Builder.new(RootNames.allocate, implicitly_returns_nil: false)
+  checker = Steep::Subtyping::Check.new(builder: builder)
+  narrow = builtin.nil_type
+  pairs = [
+    relation,
+    relation.map { |type| t::Tuple.new(types: [type, narrow]) },
+    relation.map { |type| t::Record.new(elements: {x: type}, required_keys: Set[:x]) }
+  ]
+  pairs.each do |forward|
+    [forward, forward.flip].each do |pair|
+      cached = nil
+      results = 2.times.map do |round|
+        cached = checker.cache.ground(pair) if round == 1
+        checker.check(pair, constraints: Steep::Subtyping::Constraints.empty,
+                      self_type: nil, instance_type: nil, class_type: nil)
+      end
+      expected = pair == forward
+      raise unless results.all? { |verdict| verdict.success? == expected }
+      raise unless cached && cached.equal?(results.last)
+      raise unless expected || results.first.failure_path.first.relation.to_s == "::Integer <: nil"
+      puts [pair.to_s, expected, results.first.failure_path&.map { |r| r.relation.to_s }].inspect
+    end
+  end
+end

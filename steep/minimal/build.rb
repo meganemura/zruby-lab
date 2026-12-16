@@ -15,7 +15,8 @@ LAYERS = [
   %w[ast/builtin],
   %w[subtyping/relation],
   %w[subtyping/result],
-  %w[subtyping/stats subtyping/cache]
+  %w[subtyping/stats subtyping/cache],
+  %w[logic proc factory interface/shape interface/function interface/method_type interface/block interface/builder subtyping/constraints subtyping/check]
 ]
 
 def collect(members, scope, signatures)
@@ -76,6 +77,12 @@ class Annotate < Prism::Visitor
 
   def insert(node, kind, name)
     signatures = @signatures.fetch([@scope, kind, name])
+    # Use the implementation keyword defaults where overloads require different groups.
+    if @scope == %w[Steep Interface Builder Config] && name == :initialize
+      signatures = ["(self_type: AST::Types::t?, ?class_type: AST::Types::t?, ?instance_type: AST::Types::t?, variable_bounds: Hash[Symbol, AST::Types::t?]) -> void"]
+    elsif @scope == %w[Steep Subtyping Constraints] && name == :solution
+      signatures = ["(Check checker, ?variance: VariableVariance?, variables: Enumerable[AST::Types::variable], ?self_type: AST::Types::t?, ?instance_type: AST::Types::t?, ?class_type: AST::Types::t?, ?context: Context?) -> Interface::Substitution"]
+    end
     # The standalone module has no RBS type parameter environment.
     signatures = ["() -> instance"] if @scope.last == "SharedInstance" && name == :instance
     index = node.location.start_line - 1
@@ -105,6 +112,8 @@ def build(upstream, out, level)
     collect(decls, [], signatures)
     # No signature for this JSON hook in the pinned RBS gem.
     signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?untyped state) -> String"] if path == "rbs/type_name"
+    signatures[[%w[Steep Interface Shape], :instance, :to_s]] ||= ["() -> String"] if path == "steep/interface/shape"
+    signatures[[%w[Steep Interface MethodType], :instance, :+]] ||= signatures.fetch([%w[Steep Interface MethodType], :instance, :unify_overload]) if path == "steep/interface/method_type"
     lines = src.lines
     visitor = Annotate.new(lines, signatures)
     tree = Prism.parse(src)

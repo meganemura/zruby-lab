@@ -26,11 +26,26 @@ stages. The full runner remains independent.
 | 9 | Subtype relations | 23 | 216 |
 | 10 | Result branches and failure paths | 24 | 266 |
 | 11 | Statistics and subtype cache | 26 | 295 |
+| 12 | Type factory, interfaces, constraints and subtype checker | 36 | 605 |
 
-The last stage includes 259 definitions from Steep and 36 from RBS.
+The last stage includes 569 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
-by type variable bounds. The full subtype checker is still outside this subset.
+by type variable bounds.
+
+Stage 12 runs Steep::Subtyping::Check in both directions for nil and
+Integer | nil, then for tuples and records containing those types. Each
+case runs twice to verify cache reuse. The reverse cases must fail at
+Integer <: nil. The harness supplies a quiet logger and a factory subclass
+that accepts already absolute names unchanged. These cases need no RBS
+environment, aliases or ancestor lookup.
+
+Shape#to_s has a local String return signature. MethodType#+ takes the
+signature of unify_overload, which it delegates to. Builder::Config#initialize
+and Constraints#solution use signatures matching the implementation defaults
+because separate overloads produce keyword warnings on this VM. This loses
+the restrictions on which optional keywords must be supplied together.
+
 Class annotations carry type parameter names only. Variance and upper
 bounds remain in the upstream signatures.
 
