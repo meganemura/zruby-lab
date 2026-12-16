@@ -3,28 +3,12 @@ set -euo pipefail
 lab=$(cd "$(dirname "$0")/../.." && pwd)
 work=$lab/.work
 cd "$work/steep"
-if [[ ! -d .gem_rbs_collection ]]; then
-  prism=$(ruby -rrubygems -e 'puts Gem::Specification.find_by_name("prism", "2.3.0").full_gem_path')
-  ruby -I"$prism/lib" -S rbs --collection rbs_collection.steep.yaml collection install --frozen
+if [[ ${LAB_SIGNATURES_READY:-0} != 1 ]]; then
+  source "$lab/steep/lib/signatures.sh"
 fi
 if (( $# == 0 )); then set -- --validate=library --severity=error; fi
 if [[ ${REFERENCE:-0} == 1 ]]; then
   exec ruby -rbundler -Ilib exe/steep check -j1 "$@"
 fi
-(
-  source "$lab/steep/lib/gems.sh"
-  unpack_gems signatures
-  cd "$work/cache"
-  mkdir -p ../specifications
-  # RBS uses RubyGems to find sig/ directories. These specs are for lookup
-  # only. The runtime has already loaded the ZRuby builds of RBS and Prism.
-  ruby -rrubygems/package -e '
-    ARGV.each do |file|
-      spec = Gem::Package.new(file).spec
-      spec.extensions = []
-      File.write("../specifications/#{spec.full_name}.gemspec", spec.to_ruby)
-    end
-  ' rbs-4.3.0.gem prism-2.3.0.gem mutex_m-0.3.0.gem
-)
 export LAB_SCRIPT="$lab/steep/lib/self_check.rb"
 exec "$lab/steep/run" check -j1 "$@"

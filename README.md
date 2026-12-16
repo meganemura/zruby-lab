@@ -82,8 +82,11 @@ the machine-specific prefix of the RBS core path. The two-worker check in
 `commands` compares counts of progress dots and failures, allowing their
 order to vary. The diagnostics themselves are compared byte for byte.
 Smoke comparisons include the random success emoji.
-Self-check normalizes Prism installation paths and
-logger timestamps and process IDs, retaining messages and rejecting fatal errors.
+Self-check normalizes Prism installation paths, logger timestamps and
+process IDs. It validates the four possible success emoji before comparing
+the remaining text. With no extra arguments it requires both engines to
+report success, exit zero and use the locked signatures without fallback.
+Custom arguments allow comparing diagnostics with exit status 1.
 
 ## Performance
 
@@ -182,7 +185,9 @@ additional binstub tests passed on both engines in the bundle stage.
 All 14 daemon tests passed with 75 assertions under a Linux child subreaper.
 The file generation comparisons passed for init, binstub, skip and force.
 
-Self-check returned status 1 on both engines with the same nine diagnostics
-across six files. The reference environment uses Prism 2.3.0 signatures
-in place of locked 1.9.0 and reports unresolved PP types. These comparisons
+Self-check passed with no type errors on both engines. The Steep checkout
+pins Prism 2.3.0 in Gemfile.lock and Prism 1.9.0 in the RBS collection lock.
+Making the locked signatures available removed nine unresolved PP diagnostics
+in six files without changing the Prism runtime. Both engines still emit
+the same two Steep log messages about subtype compatibility. These checks
 do not establish full compatibility.

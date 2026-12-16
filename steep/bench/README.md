@@ -29,8 +29,8 @@ measurements stay in an ignored directory under .work.
 
 The separate `self` command runs the full Steep self-check once per
 engine with one worker, CRuby first. It times the self-check scripts,
-including local signature setup. Prime the RBS collection beforehand
-with `steep/verify compare-self` to avoid timing first-use downloads.
+after preparing the shared RBS collection and gem signatures once.
+First-use downloads are outside the timed region.
 It compares diagnostics, logs and status using the normal self-check rules.
 This single observation is less stable than the repeated samples.
 
@@ -46,10 +46,13 @@ The ratio is ZRuby elapsed time divided by CRuby elapsed time.
 | check | 1.025 s | 6.638 s | 6.48× |
 | bulk | 1.432 s | 7.491 s | 5.23× |
 | edit | 0.606 ms | 2.092 ms | 3.45× |
-| self (one run) | 42.693 s | 104.353 s | 2.44× |
+| self (one run, indexed compiler) | 42.519 s | 99.906 s | 2.35× |
 
-Both self-check runs reported the same nine problems in six files and
-returned status 1. Reference signatures were already cached.
+Only the self-check row uses the optional compiler comment index.
+Both engines used the locked Prism 1.9.0 signatures and returned status
+zero with no type errors. This replaces an earlier measurement with
+nine diagnostics from fallback Prism 2.3.0 signatures. The changed
+workload prevents attributing the timing difference to the index alone.
 
 The version command is a proxy for CLI startup. Subtracting it from
 check does not isolate the time spent in the type checker. The edit
