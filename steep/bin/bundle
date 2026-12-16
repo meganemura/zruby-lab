@@ -2,6 +2,9 @@
 set -euo pipefail
 lab=$(cd "$(dirname "$0")/../.." && pwd)
 work=$lab/.work
+"$lab/steep/bin/prepare-tests"
+# The upstream generation test invokes ../exe/steep with the host Ruby.
+ln -sfnT ../steep/exe "$work/runtime/exe"
 out=$(mktemp -d "$work/bundle.XXXXXXXX")
 echo "Outputs: $out"
 export LAB_GEM_REPO="$out/repo" LAB_ROOT="$lab"
@@ -83,6 +86,8 @@ SH
   grep -Exq 'No type error detected\. (🫖|🍵|🧋|🧉)' success.out
   sed -E 's/^(No type error detected\.) (🫖|🍵|🧋|🧉)$/\1/' success.out >success.text
   cmp installed.lock Gemfile.lock
+  (cd "$work/steep" && ruby -Ilib "$lab/steep/test/binstub.rb") >binstub.log 2>bintest.err
+  grep -Fx "3 runs, 7 assertions, 0 failures, 0 errors, 0 skips" binstub.log
 done
 for file in dependencies bin/steep {generate,skip,force}.{out,err} version.{out,err} error.{out,err,status} success.{text,err}; do
   diff -u "$out/cruby/$file" "$out/zruby/$file"

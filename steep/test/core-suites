@@ -6,3 +6,4 @@ type_construction
 type_check
 ast/node/type_application ast/node/type_assertion ast/ignore source/ignore_ranges server/type_check_database server/target_group_files server/signature_change_detector
 server/fork_launcher
+base_worker type_check_worker

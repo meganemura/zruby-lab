@@ -51,7 +51,7 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 | --- | --- |
 | quick | VM regressions, file operations, Psych, RBS, Unicode source locations, union types and CLI output |
 | commands | Compare project, annotations, CSV stats, validate, GitHub diagnostics and a two-worker check |
-| bundle | Run bundle install --local, bundle exec and the generated bin/steep |
+| bundle | Run bundle install --local, bundle exec, the generated bin/steep and upstream binstub tests |
 | daemon | Run upstream DaemonTest with the CRuby test driver and ZRuby CLI |
 | files | Compare init and binstub generation, skip and overwrite in isolated directories |
 | cli | Drive ZRuby subprocesses from upstream CLI and checkfile tests using CRuby |
@@ -158,8 +158,13 @@ The unit runner loads the upstream test files from a copy, replacing
 Bundler setup with explicit paths and invoking Minitest directly. On ZRuby
 it defines the missing NoMemoryError exception class for Minitest and
 keeps sealed type predicates intact in Minitest mocks and Rake file lists.
-The CLI stage omits three tests that invoke Bundler directly. The files stage
-checks generated scripts separately without executing the generated bundle.
+The bundle stage runs the three upstream CLI binstub tests on both
+engines using their respective bundle wrappers. The test driver adds
+`--local --no-cache` to installation and restores the host Ruby library
+path after Bundler clears it. The generation test's final direct version
+probe uses CRuby in both runs, as specified by the upstream test helper.
+The stage requires seven assertions and zero skips per engine. The files
+stage checks generated scripts separately without executing the bundle.
 
 ## Observed results
 
@@ -169,10 +174,11 @@ stderr and exit status with one worker. Of these, 43 exited successfully.
 Both engines returned status 1 for diagnostics-ruby-unsat and enumerator
 because their outputs differed from the stored expectations.
 
-The 52 selected core and worker suites yielded 1,169 tests and 5,095
+Across targeted runs, the 54 core and worker suites yielded 1,183 tests and 5,162
 assertions per engine, with no failures or errors. Both skipped one
-validation case for changed RBS alias resolution. Across targeted runs,
-48 CLI tests and 11 checkfile tests passed with the ZRuby subprocess.
+validation case for changed RBS alias resolution. The CLI stage passed
+48 CLI tests and 11 checkfile tests with the ZRuby subprocess. The three
+additional binstub tests passed on both engines in the bundle stage.
 All 14 daemon tests passed with 75 assertions under a Linux child subreaper.
 The file generation comparisons passed for init, binstub, skip and force.
 
