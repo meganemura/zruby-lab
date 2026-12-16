@@ -8,7 +8,14 @@ if files.include?("steep/source")
   require "parser/ruby33"
   require "prism"
 end
-files.each { |path| require path }
+files.each do |path|
+  # Validator aliases RBS constants at class definition time.
+  if path == "steep/signature/validator"
+    gem "rbs", "4.3.0" if RUBY_ENGINE == "ruby"
+    require "rbs"
+  end
+  require path
+end
 t = Steep::AST::Types
 # Negative control in a separate process. A fatal contract error is not
 # rescuable, so it must never be part of the parity run.

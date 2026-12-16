@@ -62,5 +62,46 @@ module ProjectChecks
     verify(service.typecheck_source(path: path, target: target), path, nil)
     good = Pathname("lib/sub/good.rb")
     verify(service.typecheck_source(path: good, target: target), good, nil)
+    return unless defined?(Steep::Diagnostic::Signature)
+
+    check_signature_errors(service, target, signature, original, path)
+  end
+
+  def self.check_signature_errors(service, target, signature, original, path)
+    change = Steep::Services::ContentChange
+    signatures = service.signature_services.fetch(target.name)
+    [
+      [original.sub("-> String", "-> )"), "RBS::SyntaxError", Steep::Services::SignatureService::SyntaxErrorStatus],
+      [original.sub("< Object", "< MissingParent"), "RBS::UnknownTypeName", Steep::Services::SignatureService::AncestorErrorStatus]
+    ].each do |broken, code, status|
+      service.update(changes: {signature => [change.string(broken)]})
+      errors = service.signature_diagnostics.fetch(signature)
+      puts [signatures.status.class.name, errors.map { |d| [d.diagnostic_code, d.location.source, d.full_message] }].inspect
+      # Both targets see the shared signature. The aggregate keeps both errors.
+      service.signature_services.each_value do |entry|
+        raise unless entry.status.is_a?(status) && entry.status.diagnostics.map(&:diagnostic_code) == [code]
+      end
+      raise unless errors.map(&:diagnostic_code) == [code] * service.signature_services.size
+      service.update(changes: {signature => [change.string(original)]})
+      raise unless signatures.status.is_a?(Steep::Services::SignatureService::LoadedStatus)
+      raise unless service.signature_diagnostics.fetch(signature).empty?
+      verify(service.typecheck_source(path: path, target: target), path, nil)
+    end
+
+    return unless defined?(Steep::Signature::Validator)
+
+    [
+      [original.sub("-> String", "-> MissingResult"), ["RBS::UnknownTypeName"]],
+      [original.sub("-> String", "-> Array[String, Integer]"), ["RBS::InvalidTypeApplication"]],
+      [original, []]
+    ].each do |content, codes|
+      service.update(changes: {signature => [change.string(content)]})
+      raise unless signatures.status.is_a?(Steep::Services::SignatureService::LoadedStatus)
+      service.validate_signature(path: signature, target: target)
+      errors = service.signature_diagnostics.fetch(signature)
+      puts errors.map { |d| [d.diagnostic_code, d.location.source, d.full_message] }.inspect
+      raise errors.map(&:diagnostic_code).inspect unless errors.map(&:diagnostic_code) == codes
+    end
+    verify(service.typecheck_source(path: path, target: target), path, nil)
   end
 end

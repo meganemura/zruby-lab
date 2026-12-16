@@ -28,7 +28,9 @@ LAYERS = [
   %w[ast/node/type_application ast/node/type_assertion steep/annotations_helper steep/method_name ast/annotation/collection type_inference/type_env_builder],
   %w[ast/ignore source/ignore_ranges services/type_check_service],
   %w[diagnostic/result_printer2 diagnostic/lsp_formatter steep/project project/pattern project/options project/group project/target project/dsl services/file_loader],
-  %w[services/content_change services/signature_service]
+  %w[services/content_change services/signature_service],
+  %w[diagnostic/signature],
+  %w[signature/validator]
 ]
 
 def collect(members, scope, signatures, imports)
@@ -115,6 +117,9 @@ class Annotate < Prism::Visitor
     # Use the implementation keyword defaults where overloads require different groups.
     if @scope == %w[Steep Interface Builder Config] && name == :initialize
       signatures = ["(self_type: AST::Types::t?, ?class_type: AST::Types::t?, ?instance_type: AST::Types::t?, variable_bounds: Hash[Symbol, AST::Types::t?]) -> void"]
+    elsif @scope == %w[Steep Diagnostic Signature] && name == :from_rbs_error
+      # SignatureService passes nil for errors that need no type conversion.
+      signatures = signatures.map { |sig| sig.sub("factory: AST::Types::Factory", "factory: AST::Types::Factory?") }
     elsif @scope == %w[Steep Project DSL LibraryOptions] && name == :library_configured?
       # No library directive leaves @library_configured unset.
       signatures = ["() -> bool?"]

@@ -5,7 +5,7 @@ and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
 
 ```sh
 steep/verify minimal
-steep/bin/minimal 18 19 20 21 22 23
+steep/bin/minimal 18 19 20 21 22 23 24 25
 BENCH=1 steep/bin/minimal 6
 ```
 
@@ -38,8 +38,10 @@ stages. The full runner remains independent.
 | 21 | Class definitions, return types and ignore comments | 65 | 1,167 |
 | 22 | Steepfile, targets, groups and file loading | 74 | 1,331 |
 | 23 | Incremental Ruby and RBS updates | 76 | 1,382 |
+| 24 | RBS syntax and ancestor errors, recovery after edits | 77 | 1,453 |
+| 25 | Signature validation and diagnostic clearing | 78 | 1,501 |
 
-The last stage includes 1,346 definitions from Steep and 36 from RBS.
+The last stage includes 1,465 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
 by type variable bounds.
@@ -58,7 +60,7 @@ substitution through a generic superclass. Compare verdicts and failure
 paths across engines. Four type parameters also round-trip through the
 Steep factory with their names and variances intact.
 
-Stages 13–23 load the RBS 4.3.0 library and its native extension. ZRuby
+Stages 13–25 load the RBS 4.3.0 library and its native extension. ZRuby
 uses the pinned dependencies and boot adapters from the lab setup. The
 counts above cover the generated files only. Both RBS namespace and type
 name sources must come from the generated tree exactly once. The rest
@@ -143,6 +145,21 @@ body to call `to_s` clears it. Changing only the RBS return type to Integer
 reverses the expected and actual types while preserving the edited body.
 Restoring the signature clears the error again. The harness calls the
 service directly and explicitly rechecks files after each update.
+
+Stage 24 breaks the RBS return type syntax and then tests a missing
+superclass. Both targets see the shared signature, so each reports one
+error and the aggregate contains two. After each repair the app returns
+to LoadedStatus, the diagnostics clear and the edited Ruby passes again.
+The generated annotation for `Signature.from_rbs_error` allows a nil
+factory because SignatureService explicitly passes nil for parsing errors.
+The upstream signature requires a factory.
+
+Stage 25 loads RBS before defining Signature::Validator, which references
+RBS constants in its class body. A missing return type name and an Array
+with two type arguments both load successfully. Explicit validation of
+the app target must report UnknownTypeName and InvalidTypeApplication
+respectively. Validate the restored signature again to check that stale
+errors disappear.
 
 The generator also handles Class.new and Struct.new blocks assigned
 to constants, and module functions. It uses local String signatures
