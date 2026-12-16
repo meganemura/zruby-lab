@@ -4,12 +4,17 @@ dir = File.expand_path(ARGV.fetch(0))
 lab = File.expand_path("../..", __dir__)
 runner = "#{lab}/steep/run"
 typed = {"LAB_TYPED_DIR" => "#{dir}/cli"}
-probe = typed.merge("LAB_SCRIPT" => "#{__dir__}/cli_contract.rb")
-out, err, status = Open3.capture3(probe, runner)
-unless status.exitstatus == 1 && err.include?("Steep::CLI#initialize") && err.include?("expected Array, got Integer (TypeError)")
-  abort "CLI contract probe failed #{status.inspect} #{err}"
+{
+  "cli_contract" => ["Steep::CLI#initialize", "Array"],
+  "diagnostic_contract" => ["Steep::Expectations::Diagnostic.from_hash", "Hash"]
+}.each do |script, (method, type)|
+  probe = typed.merge("LAB_SCRIPT" => "#{__dir__}/#{script}.rb")
+  out, err, status = Open3.capture3(probe, runner)
+  unless status.exitstatus == 1 && err.include?(method) && err.include?("expected #{type}, got Integer (TypeError)")
+    abort "#{script} failed #{status.inspect} #{err}"
+  end
+  puts out unless out.empty?
 end
-puts out
 
 commands = {
   cruby: ["ruby", "-I#{lab}/.work/steep/lib", "#{lab}/.work/steep/exe/steep"],

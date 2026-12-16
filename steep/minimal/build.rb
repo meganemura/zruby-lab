@@ -202,6 +202,19 @@ def annotate(path, src, sig)
     # The RBS accessor is implemented as two explicit singleton methods.
     signatures[[%w[Steep], :singleton, :log_output]] = ["() -> (IO | String)"]
     signatures[[%w[Steep], :singleton, :log_output=]] = ["(IO | String) -> (IO | String)"]
+  elsif path == "steep/expectations"
+    # YAML uses string keys. The formatter uses symbols and can include
+    # tags, a code description and related locations in its input.
+    scope = %w[Steep Expectations Diagnostic]
+    yaml = "Hash[String, String | Hash[String, Hash[String, Integer]]]"
+    range = "Hash[Symbol, Hash[Symbol, Integer]]"
+    related = "LanguageServer::Protocol::Interface::DiagnosticRelatedInformation::json"
+    input = "Hash[Symbol, String | Integer | #{range} | Hash[Symbol, String] | Array[Integer | #{related}] | nil]"
+    signatures[[scope, :singleton, :from_hash]] = ["(#{yaml}) -> Diagnostic"]
+    signatures[[scope, :singleton, :from_lsp]] = ["(#{input}) -> Diagnostic"]
+    signatures[[scope, :instance, :to_hash]] = ["() -> #{yaml}"]
+    signatures[[scope, :instance, :to_lsp]] = ["() -> Hash[Symbol, String | Integer | #{range}]"]
+    signatures[[scope, :instance, :sort_key]] = ["() -> [Integer, Integer, Integer, Integer, String, Symbol, String]"]
   elsif path == "steep/tagged_logging"
     # initialize(...) forwards to Logger. Steep supplies an IO or a path.
     signatures[[%w[Steep TaggedLogging], :instance, :initialize]] = [
@@ -365,6 +378,20 @@ def save_origins(dir, path, origins)
   File.write(file, origins.join("\n") + "\n")
 end
 
+# Inventory standalone annotation lines, including readers and overloads.
+def report_untyped(dir)
+  rows = []
+  root = File.join(dir, "cli")
+  Dir.glob("**/*.rb", base: root).each do |path|
+    File.foreach(File.join(root, path)).with_index(1) do |line, number|
+      next unless line.match?(/^\s*#: .*\buntyped\b/)
+      rows << [path, number, line.strip].join("\t")
+    end
+  end
+  File.open("#{dir}/untyped.tsv", "w") { |file| file.puts(rows) }
+  puts "CLI has #{rows.size} standalone annotation lines containing untyped"
+end
+
 def build_cli(upstream, dir)
   dest = File.join(dir, "cli")
   FileUtils.cp_r("#{dir}/typed/.", dest)
@@ -391,6 +418,7 @@ def build_cli(upstream, dir)
     File.write(file, typed)
     count
   end
+  report_untyped(dir)
   puts "CLI adds #{extra.size} files, #{total} annotated method definitions"
 end
 

@@ -177,6 +177,18 @@ the daemon configuration and server.
 Together with the subset this gives 130 files and 2,039 annotated method
 definitions. Remaining dependencies load from the normal lab setup.
 
+The generator writes `26/untyped.tsv` with a relative path, generated line
+number and comment for each standalone `#:` line containing the word
+`untyped`. On 212eb6f this gives 269 lines in 66 files, down from 274
+lines in 67 files. This counts readers and overloads separately and omits
+trailing comments on expressions. It does not measure runtime enforcement.
+Some methods such as equality checks intentionally accept arbitrary objects.
+
+The five refined signatures belong to `Expectations::Diagnostic`. Saved
+YAML diagnostics have string keys. The internal representation has symbol
+keys and may include tags, related locations and a code description.
+The sort key has four integer coordinates, a code, a severity and a message.
+
 The CLI contract probe writes the paths of Steep files loaded from the
 ordinary lab libraries to `26/remaining.txt`. At startup on 212eb6f this
 lists 14 editor integration files. Later lazy loads are outside this count.
@@ -196,7 +208,12 @@ the others optional, losing the constraint on which groups go together.
 
 Before checking files, a separate ZRuby process verifies that every
 generated file is loaded and that passing an Integer as CLI argv
-triggers an Array contract error. The three CLI runs must exit 1
+triggers an Array contract error. A second process checks the diagnostic
+round trips, the one-based YAML line and the sort key. It passes an Integer
+to `from_hash` and requires a Hash contract error. This tests the outer
+type, leaving nested data validation to the round-trip checks.
+
+The three CLI runs must exit 1
 for the formatter in code and github modes, with the diagnostic body
 also found in the annotated subset output. All must exit 0 for the
 valid file. The two-worker case checks both files and must emit one
