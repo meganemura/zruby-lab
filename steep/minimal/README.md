@@ -23,8 +23,17 @@ stages. The full runner remains independent.
 | 6 | Instance, class, self and substitution | 18 | 130 |
 | 7 | RBS namespace and type name, Steep named types | 21 | 183 |
 | 8 | Built-in types | 22 | 196 |
+| 9 | Subtype relations | 23 | 216 |
+| 10 | Result branches and failure paths | 24 | 266 |
+| 11 | Statistics and subtype cache | 26 | 295 |
 
-The last stage includes 160 definitions from Steep and 36 from RBS.
+The last stage includes 259 definitions from Steep and 36 from RBS.
+Stages 9–11 construct relations and supply predetermined branch outcomes.
+They check reversal, short-circuiting, failure paths and cache isolation
+by type variable bounds. The full subtype checker is still outside this subset.
+Class annotations carry type parameter names only. Variance and upper
+bounds remain in the upstream signatures.
+
 To extend it, append a group to LAYERS in build.rb and exercise the new
 behavior in exercise.rb. Prism locates definitions and the RBS parser
 reads the matching signatures. A missing method signature stops generation.

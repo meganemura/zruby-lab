@@ -89,3 +89,40 @@ if defined?(Steep::AST::Builtin)
   raise unless builtin::Hash.instance_type?(hash) && !builtin::Array.instance_type?(hash)
   puts [hash.to_s, hash.to_module.to_s].inspect
 end
+
+if defined?(Steep::Subtyping::Relation)
+  relation = Steep::Subtyping::Relation.new(sub_type: builtin.nil_type, super_type: optional)
+  raise unless relation.flip.flip == relation && relation.flip != relation
+  raise unless relation.map { |type| type } == relation
+  puts [relation.to_s, relation.flip.to_s, relation.to_ary.map(&:to_s)].inspect
+end
+
+if defined?(Steep::Subtyping::Result)
+  result = Steep::Subtyping::Result
+  success = result::Success.new(relation)
+  error = result::Failure::UnknownPairError.new(relation: relation.flip)
+  failure = result::Failure.new(relation.flip, error)
+  all = result::All.new(relation)
+  all.add_result(success)
+  all.add_result(failure)
+  all.add(relation) { raise "evaluated after failure" }
+  raise unless all.failure? && all.branches.last.is_a?(result::Skip)
+  any = result::Any.new(relation)
+  any.add(relation.flip, relation) { |r| r == relation ? success : failure }
+  any.add(relation) { raise "evaluated after success" }
+  raise unless any.success? && any.branches.last.is_a?(result::Skip)
+  raise unless all.failure_path == [failure, all]
+  puts [error.message, all.failure_path.map { |r| r.relation.to_s }].inspect
+end
+
+if defined?(Steep::Subtyping::Cache)
+  cache = Steep::Subtyping::Cache.new
+  raise unless cache.no_subtype_cache?
+  cache.store_ground(relation, success)
+  raise unless cache.ground(relation.flip.flip) == success && !cache.ground(relation.flip)
+  open_relation = Steep::Subtyping::Relation.new(sub_type: var, super_type: optional)
+  cache[open_relation, nil, nil, nil, {X: builtin.nil_type}] = success
+  raise unless cache.subtype(open_relation, nil, nil, nil, {X: builtin.nil_type}) == success
+  raise if cache[open_relation, nil, nil, nil, {X: optional}]
+  puts [cache.ground_subtypes.size, cache.subtypes.size, cache.no_subtype_cache?].inspect
+end

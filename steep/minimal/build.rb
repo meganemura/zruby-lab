@@ -12,13 +12,19 @@ LAYERS = [
   %w[tuple record],
   %w[instance class self interface/substitution],
   %w[rbs/namespace rbs/type_name name],
-  %w[ast/builtin]
+  %w[ast/builtin],
+  %w[subtyping/relation],
+  %w[subtyping/result],
+  %w[subtyping/stats subtyping/cache]
 ]
 
 def collect(members, scope, signatures)
   members.each do |member|
     case member
     when RBS::AST::Declarations::Module, RBS::AST::Declarations::Class
+      if member.is_a?(RBS::AST::Declarations::Class) && !member.type_params.empty?
+        signatures[[scope + [member.name.to_s], :params]] = member.type_params.map(&:name)
+      end
       collect(member.members, scope + [member.name.to_s], signatures)
     when RBS::AST::Members::MethodDefinition
       signatures[[scope, member.kind, member.name]] = member.overloads.map { |o| o.method_type.to_s }
@@ -39,6 +45,10 @@ class Annotate < Prism::Visitor
 
   def visit_class_node(node)
     @scope.push(node.constant_path.slice)
+    if params = @signatures[[@scope, :params]]
+      index = node.location.start_line - 1
+      @lines[index] = " " * node.location.start_column + "#: [#{params.join(", ")}]\n" + @lines.fetch(index)
+    end
     visit(node.body)
     @scope.pop
   end
@@ -53,6 +63,7 @@ class Annotate < Prism::Visitor
   def visit_call_node(node)
     if node.name == :attr_reader
       # One reader per annotation, including Record's two fields.
+      (node.location.start_line...node.location.end_line).each { |i| @lines[i] = "" }
       indent = " " * node.location.start_column
       @lines[node.location.start_line - 1] = node.arguments.arguments.map do |arg|
         name = arg.unescaped.to_sym
