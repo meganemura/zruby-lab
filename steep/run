@@ -16,4 +16,4 @@ unset RUBYLIB RUBYOPT GEM_HOME GEM_PATH
 if [[ -z ${LAB_SCRIPT:-} && $PWD -ef $work/steep && -d $work/specifications ]]; then
   LAB_SCRIPT="$lab/steep/lib/self_check.rb"
 fi
-exec "$prefix/bin/zruby" -I "$libs" "$lab/steep/lib/boot.rb" "${LAB_SCRIPT:-$work/steep/exe/steep}" "$@"
+exec "$prefix/bin/zruby" -I "$libs" -r"$lab/steep/lib/boot.rb" "${LAB_SCRIPT:-$work/steep/exe/steep}" "$@"

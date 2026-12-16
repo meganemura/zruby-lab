@@ -18,5 +18,3 @@ class Regexp
     end
   end
 end
-require_relative "option_errors" if File.basename(ARGV.first) == "steep"
-load ARGV.shift

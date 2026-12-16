@@ -86,9 +86,8 @@ Smoke comparisons include the random success emoji.
 
 The options stage checks each exit code against an expected value (0, 1
 or 2). It compares stdout verbatim. For stderr it normalizes the missing
-configuration timestamp, installation paths, the executable's top-level
-frame label and runtime locations for builtins and OptionParser. It keeps
-exception messages, frame order, method labels and the Ruby source lines
+configuration timestamp, installation paths and runtime locations for
+builtins and OptionParser. It keeps exception messages, frame order, method labels and the Ruby source lines
 in Steep and the user's Steepfile. Raw streams remain under `.work/`.
 
 Self-check normalizes Prism installation paths, logger timestamps and
@@ -101,6 +100,32 @@ Custom arguments allow comparing diagnostics with exit status 1.
 
 Run `steep/bin/bench` for CLI and in-process timings or `steep/bin/bench self`
 for Steep itself. See [benchmark methodology and results](steep/bench/README.md).
+
+## Inline RBS experiment
+
+Run `"$ZRUBY_PREFIX/bin/zruby" zruby/bench/types.rb` and
+`ruby zruby/bench/types.rb` with relaxed mode unset. Each pair has the
+same body with and without an inline signature. The benchmark alternates
+order, discards the warmup and validates each result. The ratio is
+plain time divided by annotated time. It excludes startup and compilation.
+
+To isolate parameter and return types, leave the other side untyped.
+
+```sh
+sed 's/-> Integer/-> untyped/' zruby/bench/types.rb > .work/params.rb
+sed 's/(Integer, Integer) ->/(untyped, untyped) ->/;s/(Integer) ->/(untyped) ->/' zruby/bench/types.rb > .work/returns.rb
+"$ZRUBY_PREFIX/bin/zruby" .work/params.rb
+"$ZRUBY_PREFIX/bin/zruby" .work/returns.rb
+```
+
+On one ReleaseFast build, the integer loop took 53.7 ms without annotations
+and 3.1 ms with both parameters typed. Typing only the return left it at
+55.3 ms. Repeated calls to a method returning its argument took 46.9 ms
+without annotations and 68.4 ms with them. These are microbenchmarks.
+Steep itself uses separate signature files and inline comments that can
+conflict with runtime values. In the pinned checkout, the diagnostics
+array in `drivers/check.rb` receives a Hash where its annotation expects
+a PublishDiagnosticsParams object.
 
 ## Bundler experiment
 
@@ -152,11 +177,11 @@ while 4.1.0.beta3 excludes itself. Both lockfiles listed 24 gem names.
 - Dispatch native extension calls with six to eight arguments. RBS uses
   these arities for method and type parsing.
 - Attribute chained calls to the method token in ZRuby's compiler.
-  For an older lab checkout apply `zruby/call-site.patch` to the ZRuby
-  sources and rebuild before running the quick and options stages.
-- Apply OptionParser's error trace filter on read in the direct CLI.
-  ZRuby bypasses the overridden setter when raising an exception.
-  The adapter also removes leading VM frames for catch and Method#to_proc.
+- Invoke custom `set_backtrace` methods from `Kernel#raise` and preserve
+  the original caller locations. This lets OptionParser filter its own
+  errors. Preload the lab boot code with `-r` so Steep runs as the main
+  script. For existing checkouts apply any missing `zruby/call-site.patch`
+  and `zruby/raise.patch` changes and rebuild before running the checks.
 - Resolve included constants before falling back to Object, retain caller
   locations during qualified constant lookup, and provide ENV.to_hash.
 - Build Psych and RBS against ZRuby. Bind RBS symbols locally to avoid the

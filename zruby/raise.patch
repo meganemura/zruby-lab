@@ -1,0 +1,52 @@
+diff --git a/src/builtin/exception.rb b/src/builtin/exception.rb
+index da26e0d..bbae1c1 100644
+--- a/src/builtin/exception.rb
++++ b/src/builtin/exception.rb
+@@ -19,7 +19,7 @@ class Exception
+         ::Kernel.raise TypeError, "exception class/object expected"
+       end
+       ::Kernel.raise TypeError, "exception object expected" unless exc.is_a?(Exception)
+-      exc.set_backtrace(args[2]) if args.size == 3
++      Primitive.send(exc, :set_backtrace, args[2]) if args.size == 3
+       exc
+     end
+   end
+@@ -397,7 +397,18 @@ module Kernel
+       Primitive.rb_raise_exc(TypeError.new("exception class/object expected"), false, nil, false, false)
+     end
+ 
+-    exc.set_backtrace(args[2]) if args.size == 3
++    Primitive.send(exc, :set_backtrace, args[2]) if args.size == 3
++    # The VM records ordinary exceptions lazily. A custom setter needs the
++    # caller strings now, while backtrace_locations keeps the original sites.
++    unless Primitive.rb_builtin_method_p(exc, ::Exception, :set_backtrace)
++      if exc.backtrace.nil?
++        locations = ::Kernel.caller_locations(1)
++        if locations
++          Primitive.rb_exc_set_backtrace(exc, false, locations)
++          Primitive.send(exc, :set_backtrace, locations.map { |loc| loc.to_s })
++        end
++      end
++    end
+     Primitive.rb_raise_exc(exc, has_cause, cause, false, true)
+   end
+   alias fail raise
+--- a/src/backends/vm/interpreter.zig
++++ b/src/backends/vm/interpreter.zig
+@@ -897,6 +897,16 @@
+         if (!self.rt.isExceptionInstance(target)) return;
+         if (!target.cast(RException).backtrace.isNil()) return;
+ 
++        // Kernel#raise has already delivered these locations to a custom
++        // setter. It may deliberately leave the string backtrace unset.
++        if (!target.cast(RException).backtrace_locations.isNil()) {
++            const setter = try self.rt.intern("set_backtrace");
++            if (self.rt.findMethod(target, setter)) |entry| {
++                const m = entry.cast(RMethod);
++                if (!m.builtin or m.owner != self.rt.cException) return;
++            }
++        }
++
+         const scope = self.rt.newScope();
+         defer scope.release();
+         const extra = scope.holdRef(extra_v);

@@ -29,9 +29,9 @@ def normalize(stderr, status, work)
   # optparse implementation paths and their line numbers are version specific.
   stderr.lines.map do |line|
     line.sub(%r{\A  #{Regexp.escape(work)}/(?:runtime|steep)/}, "  ")
+        .sub(%r{\A  lib/steep/cli\.rb:\d+:in (?='Kernel#tap')}, "  runtime:in ")
         .sub(%r{\A  lib/steep/project/dsl\.rb:\d+:in (?='BasicObject#instance_eval')}, "  runtime:in ")
         .sub(%r{\A  (?:<internal:[^>]+>|/.*/optparse\.rb):\d+:in }, "  runtime:in ")
-        .sub(/\A(  exe\/steep:\d+:in )'<top \(required\)>'/, "\\1'<main>'")
   end.join
 end
 
