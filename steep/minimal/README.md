@@ -230,7 +230,7 @@ exit codes can be traced even when the progress lines interleave.
 ```sh
 CORE_JOBS=2 steep/verify annotated
 steep/verify annotated commands files smoke
-steep/verify annotated cli options expectations groups checkfile
+steep/verify annotated cli options expectations groups inline checkfile
 steep/verify annotated compare-self
 steep/verify annotated bundle
 ```
@@ -253,6 +253,19 @@ older CLI trees before enabling this mode. The generated Steep entry point
 handles the lazy parser require and takes precedence over the startup copy.
 A probe checks generated file coverage and lazy Ruby33 loading before
 the selected stages run.
+
+The `inline` stage checks a Ruby source with `check "lib", inline: true`
+and a `#: (Integer) -> String` method comment. The input has no separate
+signature file. Six cases cover a valid call, incorrect return and argument
+types separately and together, an unknown type and malformed RBS.
+The stage also runs the valid file and each isolated type mismatch directly
+with ZRuby. These runs check enforcement independently of Steep's static
+diagnostics. The combined case checks both diagnostics with Steep and
+makes no assumption about which error ZRuby would report first.
+
+The `inline` and `groups` stages share a [runner](../test/check_project.rb)
+that checks the file, line, start and end columns and diagnostic code against
+expected values before comparing the full GitHub Actions output.
 
 The `groups` stage uses a fresh copy of the same project layout as stage
 22. It adds a bad method call to the tasks target and an unknown type to
