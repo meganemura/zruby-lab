@@ -46,3 +46,6 @@ cp gems/concurrent-ruby-1.3.8/lib/concurrent-ruby/concurrent/synchronization/{vo
 # Use polling and hold listeners until Listen.stop in this CLI process.
 cp gems/listen-3.10.1/lib/listen.rb overlay/lib/
 (cd overlay && patch -p1 < "$lab/steep/patches/listen.patch")
+if [[ ${LAB_FAST_LOAD:-0} == 1 ]]; then
+  ruby "$lab/steep/lib/startup.rb" "$prefix"
+fi

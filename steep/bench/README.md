@@ -54,3 +54,40 @@ returned status 1. Reference signatures were already cached.
 The version command is a proxy for CLI startup. Subtracting it from
 check does not isolate the time spent in the type checker. The edit
 benchmark excludes worker communication and file watching.
+
+## Investigating startup
+
+Run `steep/bin/bench require` to profile loading Steep and its CLI on
+each engine. It times one single-threaded load and subtracts nested
+`Kernel#require` calls. Calls that bypass the hook, including some
+`require_relative` calls, count toward their parent. Use the ranking
+to find expensive loads within one engine. The timer excludes boot
+and command execution.
+
+To try the experimental ZRuby loader without rebuilding the VM, run
+
+```sh
+LAB_FAST_LOAD=1 steep/setup
+LAB_FAST_LOAD=1 steep/verify quick smoke
+LAB_FAST_LOAD=1 steep/bin/bench
+```
+
+The optional overlay under `.work/startup` splits Prism's generated
+node definitions into groups of five in source order. It also defers
+loading parser/ruby33 until Parser::Ruby33 is referenced. Prism's
+internal source locations and the list of loaded features change.
+The installed runtime stays untouched. Repeat setup with the flag
+after changing the runtime. Omit the flag to use the ordinary runner.
+
+In a separate run on the same host, using the same five-sample protocol,
+the experimental loader gave these results.
+
+| Case | CRuby | ZRuby with loader | Ratio |
+| --- | ---: | ---: | ---: |
+| version | 0.487 s | 2.839 s | 5.83× |
+| check | 0.988 s | 3.990 s | 4.04× |
+| bulk | 1.328 s | 4.926 s | 3.71× |
+| edit | 0.611 ms | 2.031 ms | 3.33× |
+
+The largest change is at startup. The small difference for repeated
+edits is within the variation seen between runs.

@@ -14,6 +14,9 @@ for stage in "$@"; do
       for probe in extensions locations union; do
         LAB_SCRIPT="$PWD/steep/test/$probe.rb" steep/run
       done
+      if [[ ${LAB_FAST_LOAD:-0} == 1 ]]; then
+        LAB_SCRIPT="$PWD/steep/test/startup.rb" steep/run
+      fi
       steep/bin/compare version
       steep/bin/compare check -e '1 + "s"'
       ;;

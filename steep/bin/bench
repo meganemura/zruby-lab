@@ -2,6 +2,10 @@
 set -euo pipefail
 lab=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$lab"
+if [[ ${1:-} == require ]]; then
+  ruby -I.work/steep/lib steep/bench/require.rb
+  LAB_SCRIPT=$PWD/steep/bench/require.rb exec steep/run
+fi
 if [[ ${1:-} == self ]]; then
   shift
   export LAB_SHOW_TIMES=1 LC_NUMERIC=C
