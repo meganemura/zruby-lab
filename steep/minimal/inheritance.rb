@@ -15,6 +15,12 @@ source = <<~RBS
   end
   class Object < BasicObject
   end
+  class Integer < Object
+  end
+  class String < Object
+  end
+  class Symbol < Object
+  end
   module Tagged
   end
   class Parent < Object

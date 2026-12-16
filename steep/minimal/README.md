@@ -5,7 +5,7 @@ and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
 
 ```sh
 steep/verify minimal
-steep/bin/minimal 1 3 8 13 14 15 16
+steep/bin/minimal 1 3 8 13 14 15 16 17
 BENCH=1 steep/bin/minimal 6
 ```
 
@@ -23,9 +23,11 @@ stages. The full runner remains independent.
 | 14 | Type variable variance and constraint solving | 38 | 620 |
 | 15 | Ruby method parameters and method subtyping | 39 | 646 |
 | 16 | Parameter diagnostics and source locations | 41 | 658 |
+| 17 | Call arguments and diagnostic failure paths | 43 | 730 |
 | 5 | Tuple and record | 14 | 96 |
 | 15 | Ruby method parameters and method subtyping | 39 | 646 |
 | 16 | Parameter diagnostics and source locations | 41 | 658 |
+| 17 | Call arguments and diagnostic failure paths | 43 | 730 |
 | 6 | Instance, class, self and substitution | 18 | 130 |
 | 7 | RBS namespace and type name, Steep named types | 21 | 183 |
 | 8 | Built-in types | 22 | 196 |
@@ -37,8 +39,9 @@ stages. The full runner remains independent.
 | 14 | Type variable variance and constraint solving | 38 | 620 |
 | 15 | Ruby method parameters and method subtyping | 39 | 646 |
 | 16 | Parameter diagnostics and source locations | 41 | 658 |
+| 17 | Call arguments and diagnostic failure paths | 43 | 730 |
 
-The last stage includes 622 definitions from Steep and 36 from RBS.
+The last stage includes 694 definitions from Steep and 36 from RBS.
 Stages 9–11 construct relations and supply predetermined branch outcomes.
 They check reversal, short-circuiting, failure paths and cache isolation
 by type variable bounds.
@@ -57,7 +60,7 @@ substitution through a generic superclass. Compare verdicts and failure
 paths across engines. Four type parameters also round-trip through the
 Steep factory with their names and variances intact.
 
-Stages 13–16 load the RBS 4.3.0 library and its native extension. ZRuby
+Stages 13–17 load the RBS 4.3.0 library and its native extension. ZRuby
 uses the pinned dependencies and boot adapters from the lab setup. The
 counts above cover the generated files only. Both RBS namespace and type
 name sources must come from the generated tree exactly once. The rest
@@ -79,6 +82,21 @@ Stage 16 uses Prism to extract Base and the three parameter diagnostic
 classes from Steep’s diagnostic/ruby.rb. Both variants use the same slice.
 No diagnostic registry is loaded. Five invalid definitions check codes,
 messages, source spans and character positions, including Japanese names.
+
+Stage 17 feeds 14 parsed calls into SendArgs, including keyword rest,
+safe navigation, Japanese identifiers and multiple errors per call. It
+checks argument binding, missing and extra arguments, and type mismatches.
+The harness only handles integer, string and symbol literals. It uses
+Literal#back_type for widened values, checks each relation with Steep and
+constructs ArgumentTypeMismatch for failures. The full expression inference
+pipeline is outside this stage. Compare codes, messages, failed relations,
+source text and columns across all three variants.
+
+SendArgs implements two RBS readers as ordinary methods. Generated signatures
+use the declared reader types. For diagnostic subclasses, ZRuby requires the
+same storage type for @node as in Base, so their generated reader contracts
+also allow nil. The upstream InsufficientKeywordArguments readers method_name
+and method_type have no matching RBS or assigned value here and use nil.
 
 Shape#to_s has a local String return signature. MethodType#+ takes the
 signature of unify_overload, which it delegates to. Builder::Config#initialize

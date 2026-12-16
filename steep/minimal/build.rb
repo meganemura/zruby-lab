@@ -20,7 +20,8 @@ LAYERS = [
   %w[interface/type_param],
   %w[subtyping/variable_variance],
   %w[type_inference/method_params],
-  %w[diagnostic/helper diagnostic/ruby]
+  %w[diagnostic/helper diagnostic/ruby],
+  %w[steep/equatable type_inference/send_args]
 ]
 
 def collect(members, scope, signatures, imports)
@@ -36,7 +37,10 @@ def collect(members, scope, signatures, imports)
         overload.method_type.map_type { |type| type.map_type_name { |name, *_| imports.resolve(name) } }.to_s
       end
     when RBS::AST::Members::AttrReader
-      signatures[[scope, :reader, member.name]] = [member.type.map_type_name { |name, *_| imports.resolve(name) }.to_s]
+      type = member.type.map_type_name { |name, *_| imports.resolve(name) }.to_s
+      signatures[[scope, :reader, member.name]] = [type]
+      # SendArgs implements two RBS readers with explicit methods.
+      signatures[[scope, :instance, member.name]] ||= ["() -> #{type}"]
     end
   end
 end
@@ -75,6 +79,11 @@ class Annotate < Prism::Visitor
       @lines[node.location.start_line - 1] = node.arguments.arguments.map do |arg|
         name = arg.unescaped.to_sym
         type = @signatures.fetch([@scope, :reader, name]).fetch(0)
+        # A reader with no RBS ivar can narrow the inherited return type.
+        # ZRuby treats attr_reader annotations as storage declarations.
+        if name == :node && @scope.take(3) == %w[Steep Diagnostic Ruby]
+          type = @signatures.fetch([%w[Steep Diagnostic Ruby Base], :reader, :node]).first
+        end
         "#{indent}#: #{type}\n#{indent}attr_reader :#{name}\n"
       end.join
     end
@@ -97,24 +106,30 @@ class Annotate < Prism::Visitor
   end
 end
 
-# Keep just the diagnostic classes used by MethodParams, without the
+# Keep just the diagnostic classes used by MethodParams and SendArgs, without the
 # registry, severity configuration or unrelated diagnostic dependencies.
-def parameter_diagnostics(src)
+def parameter_diagnostics(src, calls:)
   body = Prism.parse(src).value.statements
   %w[Steep Diagnostic Ruby].each do |name|
     body = body.body.grep(Prism::ModuleNode).find { |mod| mod.name.to_s == name }.body
   end
   names = %w[Base MethodArityMismatch MethodParameterMismatch DifferentMethodParameterKind]
-  classes = body.body.grep(Prism::ClassNode).select { |node| names.include?(node.name.to_s) }
-  raise "Missing diagnostic class" unless classes.map { |node| node.name.to_s } == names
-  parts = classes.map { |node| "      " + node.slice }
+  if calls
+    names += %w[ResultPrinter ArgumentTypeMismatch UnexpectedPositionalArgument
+                InsufficientPositionalArguments UnexpectedKeywordArgument InsufficientKeywordArguments]
+  end
+  members = body.body.select do |node|
+    (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && names.include?(node.name.to_s)
+  end
+  raise "Missing diagnostic" unless members.map { |node| node.name.to_s }.sort == names.sort
+  parts = members.map { |node| "      " + node.slice }
   (["module Steep", "  module Diagnostic", "    module Ruby"] + parts + ["    end", "  end", "end"]).join("\n") + "\n"
 end
 
 def build(upstream, out, level)
 
   files = LAYERS.take(level).flatten.map do |name|
-    next name if name.start_with?("rbs/")
+    next name if name.start_with?("rbs/", "steep/")
     name.include?("/") ? "steep/#{name}" : "steep/ast/types/#{name}"
   end
   total = 0
@@ -127,7 +142,7 @@ def build(upstream, out, level)
       sig = "#{root}/sig/#{path}.rbs"
     end
     src = File.read("#{root}/lib/#{path}.rb")
-    src = parameter_diagnostics(src) if path == "steep/diagnostic/ruby"
+    src = parameter_diagnostics(src, calls: files.include?("steep/type_inference/send_args")) if path == "steep/diagnostic/ruby"
     buffer = RBS::Buffer.new(name: sig, content: File.read(sig))
     _, directives, decls = RBS::Parser.parse_signature(buffer)
     imports = RBS::Environment::UseMap.new(table: RBS::Environment::UseMap::Table.new)
@@ -140,6 +155,12 @@ def build(upstream, out, level)
     signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?untyped state) -> String"] if path == "rbs/type_name"
     signatures[[%w[Steep Interface Shape], :instance, :to_s]] ||= ["() -> String"] if path == "steep/interface/shape"
     signatures[[%w[Steep Interface MethodType], :instance, :+]] ||= signatures.fetch([%w[Steep Interface MethodType], :instance, :unify_overload]) if path == "steep/interface/method_type"
+    # These upstream readers have no assignment or corresponding signature.
+    if path == "steep/diagnostic/ruby"
+      %i[method_name method_type].each do |reader|
+        signatures[[%w[Steep Diagnostic Ruby InsufficientKeywordArguments], :reader, reader]] ||= ["nil"]
+      end
+    end
     lines = src.lines
     visitor = Annotate.new(lines, signatures)
     tree = Prism.parse(src)
