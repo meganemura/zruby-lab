@@ -22,11 +22,11 @@ for stage in "$@"; do
       steep/bin/compare check -j1 --severity=error --format=github
       UNORDERED_PROGRESS=1 steep/bin/compare check -j2
       ;;
-    core|smoke|files|compare-self) "steep/bin/$stage" ;;
+    core|smoke|files|bundle|compare-self) "steep/bin/$stage" ;;
     daemon) INTEGRATION=1 steep/bin/unit -n '/^DaemonTest#/' ;;
     cli)
       INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_(check_|version|annotations|stats_|ci_jobs|jobs_count|query_|watch|steep_command_option)|^CLI::CheckfileTest#/'
       ;;
-    *) echo "Unknown stage: $stage (quick, commands, core, smoke, files, cli, daemon, compare-self)" >&2; exit 2 ;;
+    *) echo "Unknown stage: $stage (quick, commands, core, smoke, files, bundle, cli, daemon, compare-self)" >&2; exit 2 ;;
   esac
 done

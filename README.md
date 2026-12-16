@@ -40,7 +40,7 @@ Run from the lab root. Start with the quick checks and add stages as needed.
 
 ```sh
 steep/verify
-steep/verify commands files cli
+steep/verify commands files bundle cli
 CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 ```
 
@@ -48,6 +48,7 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 | --- | --- |
 | quick | VM regressions, Psych, RBS, Unicode source locations, union types and CLI output |
 | commands | Compare project, annotations, CSV stats, validate, GitHub diagnostics and a two-worker check |
+| bundle | Exercise bundle exec and the generated bin/steep against a local path gem |
 | daemon | Run upstream DaemonTest with the CRuby test driver and ZRuby CLI |
 | files | Compare init and binstub generation, skip and overwrite in isolated directories |
 | cli | Drive ZRuby subprocesses from upstream CLI and checkfile tests using CRuby |
@@ -80,6 +81,22 @@ order to vary. The diagnostics themselves are compared byte for byte.
 Smoke comparisons include the random success emoji.
 Self-check normalizes Prism installation paths and
 logger timestamps and process IDs, retaining messages and rejecting fatal errors.
+
+## Bundler experiment
+
+Run `steep/verify bundle` with Bundler on PATH and all reference gems
+installed. Each run creates two temporary projects under .work and uses
+the same Steep checkout as a path dependency. It checks generation, skip,
+forced replacement, execution from another directory, and type checking
+before and after correcting the fixture. The comparison keeps both raw
+outputs and validates the random success emoji separately.
+
+The ZRuby project uses Bundler's CLI with a local gem index generated
+from the verified archives and metadata for the pinned runtime's builtin
+libraries. Its launcher registers Thor's exec command explicitly and
+restores the lab load paths after Bundler setup. This exercises bundle exec
+with the existing adapters. Installing gems through bundle install and
+running arbitrary Gemfiles remain unverified.
 
 ## What changes on ZRuby
 

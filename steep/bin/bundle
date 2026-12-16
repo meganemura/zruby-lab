@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lab=$(cd "$(dirname "$0")/../.." && pwd)
+work=$lab/.work
+out=$(mktemp -d "$work/bundle.XXXXXXXX")
+echo "Outputs: $out"
+export LAB_GEM_REPO="$out/repo" LAB_ROOT="$lab"
+mkdir -p "$LAB_GEM_REPO/specifications"
+ln -s "$work/gems" "$LAB_GEM_REPO/gems"
+(cd "$work/cache" && sha256sum --quiet -c "$lab/steep/deps/gems.sha256")
+ruby "$lab/steep/lib/bundle_index.rb" "$LAB_GEM_REPO" "$work/cache" "$lab/steep/deps/gems.sha256"
+LAB_CRUBY_BUNDLE=$(command -v bundle)
+LAB_PRISM=$(ruby -rrubygems -e 'puts Gem::Specification.find_by_name("prism", "2.3.0").full_gem_path')
+export LAB_CRUBY_BUNDLE LAB_PRISM
+base_path=$PATH
+for engine in cruby zruby; do
+  mkdir -p "$out/$engine/tools"
+  cd "$out/$engine"
+  cp -R "$lab/steep/test/fixture/." .
+  printf 'source "https://rubygems.org"\ngem "steep", path: "../../steep"\n' >Gemfile
+  export PATH="$PWD/tools:$work/steep/exe:$base_path"
+  if [[ $engine == cruby ]]; then
+    cat >tools/bundle <<'SH'
+#!/usr/bin/env bash
+exec ruby -I"$LAB_PRISM/lib" "$LAB_CRUBY_BUNDLE" "$@"
+SH
+  else
+    cat >tools/bundle <<'SH'
+#!/usr/bin/env bash
+export LAB_SCRIPT="$LAB_ROOT/steep/lib/bundle.rb"
+exec "$LAB_ROOT/steep/run" "$@"
+SH
+  fi
+  chmod +x tools/bundle
+  bundle exec steep version >resolve.out 2>resolve.err
+  grep -qx '2.2.0' resolve.out
+  test -s Gemfile.lock
+  bundle exec steep binstub >generate.out 2>generate.err
+  test -x bin/steep
+  cp bin/steep generated
+  echo '# keep me' >bin/steep
+  bundle exec steep binstub >skip.out 2>skip.err
+  grep -qx '# keep me' bin/steep
+  bundle exec steep binstub --force >force.out 2>force.err
+  cmp generated bin/steep
+  (cd "$out" && "$out/$engine/bin/steep" version) >version.out 2>version.err
+  grep -qx '2.2.0' version.out
+  status=0
+  bin/steep check -j1 >error.out 2>error.err || status=$?
+  echo "$status" >error.status
+  [[ $status == 1 ]]
+  grep -q 'Ruby::MethodBodyTypeMismatch' error.out
+  sed -i 's/"42"/42/' lib/example.rb
+  bin/steep check -j1 >success.out 2>success.err
+  # Steep samples one of four success emoji. Validate it before comparing.
+  grep -Exq 'No type error detected\. (🫖|🍵|🧋|🧉)' success.out
+  sed -E 's/^(No type error detected\.) (🫖|🍵|🧋|🧉)$/\1/' success.out >success.text
+done
+for file in bin/steep {generate,skip,force}.{out,err} version.{out,err} error.{out,err,status} success.{text,err}; do
+  diff -u "$out/cruby/$file" "$out/zruby/$file"
+done
