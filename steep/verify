@@ -8,6 +8,9 @@ for stage in "$@"; do
   case "$stage" in
     quick)
       "$prefix/bin/zruby" zruby/check.rb
+      temp=$(mktemp -d "$PWD/.work/file.XXXXXXXX")
+      ruby steep/test/file.rb "$temp"
+      LAB_SCRIPT="$PWD/steep/test/file.rb" steep/run "$temp"
       for probe in extensions locations union; do
         LAB_SCRIPT="$PWD/steep/test/$probe.rb" steep/run
       done

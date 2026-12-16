@@ -46,9 +46,9 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 
 | Stage | Coverage |
 | --- | --- |
-| quick | VM regressions, Psych, RBS, Unicode source locations, union types and CLI output |
+| quick | VM regressions, file operations, Psych, RBS, Unicode source locations, union types and CLI output |
 | commands | Compare project, annotations, CSV stats, validate, GitHub diagnostics and a two-worker check |
-| bundle | Exercise bundle exec and the generated bin/steep against a local path gem |
+| bundle | Run bundle install --local, bundle exec and the generated bin/steep |
 | daemon | Run upstream DaemonTest with the CRuby test driver and ZRuby CLI |
 | files | Compare init and binstub generation, skip and overwrite in isolated directories |
 | cli | Drive ZRuby subprocesses from upstream CLI and checkfile tests using CRuby |
@@ -91,12 +91,25 @@ forced replacement, execution from another directory, and type checking
 before and after correcting the fixture. The comparison keeps both raw
 outputs and validates the random success emoji separately.
 
-The ZRuby project uses Bundler's CLI with a local gem index generated
-from the verified archives and metadata for the pinned runtime's builtin
-libraries. Its launcher registers Thor's exec command explicitly and
-restores the lab load paths after Bundler setup. This exercises bundle exec
-with the existing adapters. Installing gems through bundle install and
-running arbitrary Gemfiles remain unverified.
+Run `steep/setup` after updating the native adapter. The bundle stage
+uses a disposable copy of the pinned ZRuby installation under .work.
+Its Bundler and RubyGems patch handles ZRuby shebangs, uses buffered
+reads for gzip tar entries and defers construction of the private-key
+writer's cipher. Signing and network installs are untested.
+
+Both projects run `bundle install --local --no-cache`. ZRuby installs 13
+pure Ruby gems from checksum-verified archives. The harness compares
+their lib directories with CRuby's unpacked copies and checks that
+Steep loads the newly installed ast gem. Native dependencies, the
+patched parser and runtime libraries still use prepared adapters or
+local gem metadata. The launcher explicitly registers Thor's install
+and exec commands.
+
+The stage compares locked gem names and checks each lockfile remains
+unchanged through the CLI runs. Builtin versions, lockfile metadata and
+Bundler's own summaries can differ. In the tested setup the summaries
+reported 25 gems on CRuby and 24 on ZRuby. Bundler 2.6.9 counts itself
+while 4.1.0.beta3 excludes itself. Both lockfiles listed 24 gem names.
 
 ## What changes on ZRuby
 

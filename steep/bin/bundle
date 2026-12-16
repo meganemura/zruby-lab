@@ -6,7 +6,14 @@ out=$(mktemp -d "$work/bundle.XXXXXXXX")
 echo "Outputs: $out"
 export LAB_GEM_REPO="$out/repo" LAB_ROOT="$lab"
 mkdir -p "$LAB_GEM_REPO/specifications"
-ln -s "$work/gems" "$LAB_GEM_REPO/gems"
+mkdir "$LAB_GEM_REPO/gems"
+mkdir -p "$out/zruby/vendor/cache"
+# Patch a disposable copy of the pinned standard library.
+prefix=${ZRUBY_PREFIX:-$work/zruby/zig-out}
+export ZRUBY_PREFIX="$out/runtime"
+mkdir "$ZRUBY_PREFIX"
+cp -a --reflink=auto "$prefix/bin" "$prefix/lib" "$ZRUBY_PREFIX/"
+(cd "$ZRUBY_PREFIX/lib/zruby/4.1.0" && patch -s -p1 < "$lab/steep/patches/bundler.patch")
 (cd "$work/cache" && sha256sum --quiet -c "$lab/steep/deps/gems.sha256")
 ruby "$lab/steep/lib/bundle_index.rb" "$LAB_GEM_REPO" "$work/cache" "$lab/steep/deps/gems.sha256"
 LAB_CRUBY_BUNDLE=$(command -v bundle)
@@ -32,9 +39,22 @@ exec "$LAB_ROOT/steep/run" "$@"
 SH
   fi
   chmod +x tools/bundle
+  bundle install --local --no-cache >install.out 2>install.err
+  test -s Gemfile.lock
+  grep -q '^    steep (2.2.0)$' Gemfile.lock
+  if [[ $engine == zruby ]]; then
+    test -x "$LAB_GEM_REPO/bin/steep"
+    export PATH="$PWD/tools:$LAB_GEM_REPO/bin:$base_path"
+    for archive in vendor/cache/*.gem; do
+      name=$(basename "$archive" .gem)
+      test ! -L "$LAB_GEM_REPO/gems/$name"
+      diff -qr "$work/gems/$name/lib" "$LAB_GEM_REPO/gems/$name/lib"
+    done
+  fi
+  awk '/^    [a-zA-Z0-9_-]+ \(/ { print $1 }' Gemfile.lock | sort >dependencies
+  cp Gemfile.lock installed.lock
   bundle exec steep version >resolve.out 2>resolve.err
   grep -qx '2.2.0' resolve.out
-  test -s Gemfile.lock
   bundle exec steep binstub >generate.out 2>generate.err
   test -x bin/steep
   cp bin/steep generated
@@ -55,7 +75,8 @@ SH
   # Steep samples one of four success emoji. Validate it before comparing.
   grep -Exq 'No type error detected\. (🫖|🍵|🧋|🧉)' success.out
   sed -E 's/^(No type error detected\.) (🫖|🍵|🧋|🧉)$/\1/' success.out >success.text
+  cmp installed.lock Gemfile.lock
 done
-for file in bin/steep {generate,skip,force}.{out,err} version.{out,err} error.{out,err,status} success.{text,err}; do
+for file in dependencies bin/steep {generate,skip,force}.{out,err} version.{out,err} error.{out,err,status} success.{text,err}; do
   diff -u "$out/cruby/$file" "$out/zruby/$file"
 done

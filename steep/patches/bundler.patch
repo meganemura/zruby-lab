@@ -1,0 +1,45 @@
+--- a/rubygems/package.rb
++++ b/rubygems/package.rb
+@@ -653,7 +653,7 @@
+       # "attempt to close unfinished zstream; reset forced" warning
+       # when the GzipReader is closed with unconsumed compressed data.
+       begin
+-        IO.copy_stream(gzio, IO::NULL)
++        while gzio.read(16384); end
+       rescue Zlib::GzipFile::Error, IOError
+         nil
+       end
+@@ -913,7 +913,7 @@
+     end
+   end
+ 
+-  if RUBY_ENGINE == "truffleruby"
++  if %w[truffleruby zruby].include?(RUBY_ENGINE)
+     def copy_stream(src, dst, size) # :nodoc:
+       dst.write src.read(size)
+     end
+--- a/rubygems/security.rb
++++ b/rubygems/security.rb
+@@ -386,7 +386,7 @@
+   # Cipher used to encrypt the key pair used to sign gems.
+   # Must be in the list returned by OpenSSL::Cipher.ciphers
+ 
+-  KEY_CIPHER = OpenSSL::Cipher.new("AES-256-CBC") if defined?(OpenSSL::Cipher)
++  autoload :KEY_CIPHER, File.expand_path("lab_key_cipher", __dir__) if defined?(OpenSSL::Cipher)
+ 
+   ##
+   # One day in seconds
+--- a/bundler/cli/exec.rb
++++ b/bundler/cli/exec.rb
+@@ -112,6 +112,7 @@
+       possibilities = [
+         "#!/usr/bin/env ruby\n",
+         "#!/usr/bin/env jruby\n",
++        "#!/usr/bin/env zruby\n",
+         "#!/usr/bin/env truffleruby\n",
+         "#!#{Gem.ruby}\n",
+       ]
+--- /dev/null
++++ b/rubygems/lab_key_cipher.rb
+@@ -0,0 +1 @@
++Gem::Security::KEY_CIPHER = OpenSSL::Cipher.new("AES-256-CBC") if defined?(OpenSSL::Cipher)
