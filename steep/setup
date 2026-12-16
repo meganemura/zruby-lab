@@ -15,11 +15,12 @@ git -C steep checkout 212eb6f350a6115edcf3c5cddd604af4048ebab9
 # Use character indexing directly. UTF-32 slicing on ZRuby counts bytes.
 sed -i "s/@slice_source = @source.encode(Encoding::UTF_32LE)/@slice_source = nil/" gems/parser-3.3.14.0/lib/parser/source/buffer.rb
 mkdir -p runtime
-cp -R steep/lib runtime/
-ruby "$lab/steep/lib/comments.rb" runtime/lib gems/rbs-4.3.0/lib
-mkdir -p overlay/lib/{steep/diagnostic,prism/translation}
+ruby "$lab/steep/lib/comments.rb" gems/rbs-4.3.0/lib
+mkdir -p overlay/lib/{steep/diagnostic,steep/drivers,prism/translation}
 cp steep/lib/steep.rb overlay/lib/
 cp steep/lib/steep/diagnostic/ruby.rb overlay/lib/steep/diagnostic/
+cp steep/lib/steep/drivers/check.rb overlay/lib/steep/drivers/
+(cd overlay && patch -p1 < "$lab/steep/patches/annotations.patch")
 (cd overlay && patch -p1 < "$lab/steep/patches/load.patch")
 # Parser is explicitly pinned on the load path without RubyGems.
 sed '/^  gem "parser", required_version/d' "$prefix/lib/zruby/4.1.0/prism/translation/parser.rb" >overlay/lib/prism/translation/parser.rb

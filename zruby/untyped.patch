@@ -1,0 +1,13 @@
+diff --git a/src/shape.zig b/src/shape.zig
+index a374d8d..fe6692a 100644
+--- a/src/shape.zig
++++ b/src/shape.zig
+@@ -1235,5 +1235,8 @@ pub fn boundTypeOf(rt: *Runtime, recv: Value, index: u8) Value {
+ }
+ 
+ pub fn fitsBoundType(rt: *const Runtime, val: Value, arg: BoundType) bool {
++    // An unconstrained parameter also accepts layouts without a TypeSet atom,
++    // including Struct and Range. Keep named class constraints intact.
++    if (arg.type_id == null and arg.atoms == TypeSet.top.toBits()) return true;
+     return TypeSet.atomIn(val, arg.atoms) or (arg.type_id != null and rt.isKindOfTypeId(val, arg.type_id.?));
+ }

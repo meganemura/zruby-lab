@@ -1,0 +1,11 @@
+--- a/lib/steep/drivers/check.rb
++++ b/lib/steep/drivers/check.rb
+@@ -70,7 +70,7 @@
+ 
+         params = build_typecheck_params(project)
+ 
+-        diagnostic_notifications = [] #: Array[LanguageServer::Protocol::Interface::PublishDiagnosticsParams]
++        diagnostic_notifications = [] #: Array[LanguageServer::Protocol::Interface::PublishDiagnosticsParams | Hash]
+         error_messages = [] #: Array[String]
+ 
+         setup_connection(project) do |reader, writer|

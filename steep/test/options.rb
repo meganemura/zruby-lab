@@ -28,7 +28,7 @@ def normalize(stderr, status, work)
   # Keep Steep line numbers, frame order and method names. Interpreter and
   # optparse implementation paths and their line numbers are version specific.
   stderr.lines.map do |line|
-    line.sub(%r{\A  #{Regexp.escape(work)}/(?:runtime|steep)/}, "  ")
+    line.sub(%r{\A  #{Regexp.escape(work)}/(?:overlay|steep)/}, "  ")
         .sub(%r{\A  lib/steep/cli\.rb:\d+:in (?='Kernel#tap')}, "  runtime:in ")
         .sub(%r{\A  lib/steep/project/dsl\.rb:\d+:in (?='BasicObject#instance_eval')}, "  runtime:in ")
         .sub(%r{\A  (?:<internal:[^>]+>|/.*/optparse\.rb):\d+:in }, "  runtime:in ")

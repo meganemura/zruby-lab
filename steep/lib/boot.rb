@@ -1,3 +1,7 @@
+# ZRuby ships Set without the type parameter declared in core/set.rbs.
+#: [Elem]
+class Set
+end
 require "lab_process"
 require_relative "enumerable"
 module LabKeywords

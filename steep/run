@@ -3,7 +3,7 @@ set -euo pipefail
 lab=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 work=$lab/.work
 prefix=${ZRUBY_PREFIX:-$work/zruby/zig-out}
-libs="$work/overlay/lib:$work/runtime/lib"
+libs="$work/overlay/lib:$work/steep/lib"
 if [[ ${LAB_FAST_LOAD:-0} == 1 ]]; then
   [[ -f $work/startup/lib/steep.rb ]] || { echo "Run LAB_FAST_LOAD=1 steep/setup first" >&2; exit 1; }
   libs="$work/startup/lib:$libs"

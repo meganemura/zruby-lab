@@ -1,0 +1,91 @@
+require "set"
+files = File.readlines(ARGV.fetch(0), chomp: true)
+files.each { |path| require path }
+t = Steep::AST::Types
+# Negative control in a separate process. A fatal contract error is not
+# rescuable, so it must never be part of the parity run.
+if ARGV[1] == "reject"
+  t::Union.new(types: 1)
+  abort "expected Array contract was not enforced"
+end
+atoms = [t::Any, t::Bot, t::Top, t::Void, t::Nil].map do |klass|
+  type = klass.instance
+  raise unless type.equal?(klass.instance) && type.eql?(type) && type.hash == type.hash
+  raise unless type.free_variables.empty? && type.each_child.to_a.empty?
+  puts [type.to_s, type.level, type.map_type { raise }.to_s].inspect
+  type
+end
+builders = []
+builders << t::Union if t.const_defined?(:Union, false)
+builders << t::Intersection if t.const_defined?(:Intersection, false)
+builders.each do |builder|
+  nested = builder.build(types: atoms.last(2))
+  inputs = [[], [nested, nested], [nested, atoms.last], atoms.reverse]
+  atoms.each { |x| inputs << [x] }
+  atoms.product(atoms).each { |x, y| inputs << [x, y] }
+  inputs.each do |types|
+    value = builder.build(types: types)
+    copy = builder.build(types: types)
+    raise unless value.eql?(copy) && value.hash == copy.hash
+    raise unless value.free_variables.empty?
+    children = []
+    value.each_child { |child| children << child.to_s }
+    raise unless children == value.each_child.to_a.map(&:to_s)
+    mapped = value.map_type { |child| child }
+    puts [builder.name, types.map(&:to_s), value.to_s, value.level, children, mapped.to_s].inspect
+  end
+end
+if t.const_defined?(:Var, false)
+  var = t::Var.new(name: :X)
+  raise unless var.free_variables == Set[:X] && var.update == var
+  puts [var.to_s, var.update(name: :Y).to_s, t::Var.fresh(:X).to_s].inspect
+  values = [true, false, :ruby, 42, "a"].map { |x| t::Literal.new(value: x) }
+  values << t::Boolean.instance
+  values.each do |value|
+    puts [value.to_s, value.level, t::Union.build(types: [value, var]).to_s].inspect
+  end
+end
+if t.const_defined?(:Record, false)
+  tuple = t::Tuple.new(types: [var, values.last])
+  record = t::Record.new(elements: {x: tuple, y: var}, required_keys: Set[:x])
+  raise unless record.required?(:x) && record.optional?(:y)
+  [tuple, record].each do |type|
+    raise unless type.free_variables == Set[:X]
+    raise unless type.map_type { |x| x } == type
+    puts [type.to_s, type.level, type.each_child.to_a.map(&:to_s)].inspect
+  end
+end
+if defined?(Steep::Interface::Substitution)
+  sub = Steep::Interface::Substitution
+  raise unless sub.empty.empty?
+  replacement = sub.build([:X], [t::Nil.instance])
+  raise unless replacement.apply?(var)
+  [var, tuple, record, *atoms, *values].each do |type|
+    result = type.subst(replacement)
+    raise unless result.free_variables.empty?
+    puts [type.to_s, result.to_s].inspect
+  end
+  begin
+    sub.build([:X], [])
+    raise "missing arity error"
+  rescue Steep::Interface::Substitution::InvalidSubstitutionError => error
+    puts error.message
+  end
+end
+
+if t.const_defined?(:Name, false)
+  name = RBS::TypeName.new(namespace: RBS::Namespace.root, name: :Array)
+  array = t::Name::Instance.new(name: name, args: [var])
+  raise unless replacement.apply?(array) && array.free_variables == Set[:X]
+  raise unless array.subst(replacement).free_variables.empty?
+  puts [array.to_s, array.to_module.to_s, array.subst(replacement).to_s].inspect
+end
+
+if defined?(Steep::AST::Builtin)
+  builtin = Steep::AST::Builtin
+  [builtin.nil_type, *values].each { |type| puts [type.to_s, type.back_type.to_s].inspect }
+  optional = builtin.optional(builtin::Integer.instance_type)
+  hash = builtin::Hash.instance_type(optional, fill_untyped: true)
+  raise unless builtin::Hash.instance_type?(hash) && !builtin::Array.instance_type?(hash)
+  puts [hash.to_s, hash.to_module.to_s].inspect
+end

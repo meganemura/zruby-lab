@@ -103,6 +103,9 @@ for Steep itself. See [benchmark methodology and results](steep/bench/README.md)
 
 ## Inline RBS experiment
 
+Run `steep/verify minimal` for [eight cumulative Steep subsets](steep/minimal/README.md).
+Use `BENCH=1 steep/verify minimal` to time union construction and substitution.
+
 Run `"$ZRUBY_PREFIX/bin/zruby" zruby/bench/types.rb` and
 `ruby zruby/bench/types.rb` with relaxed mode unset. Each pair has the
 same body with and without an inline signature. The benchmark alternates
@@ -193,9 +196,11 @@ while 4.1.0.beta3 excludes itself. Both lockfiles listed 24 gem names.
   diagnostic subclasses, and use ZRuby's Prism with a pinned parser gem.
 - Provide Enumerable#drop and #chunk_while, POSIX process groups and sessions, and a synchronization
   backend for concurrent-ruby. These adapters are scoped to the experiment.
-- Neutralize static type comments in runtime sources with Ripper. ZRuby
-  would enforce them as runtime contracts. Test input files and the CRuby
-  reference checkout retain the original annotations.
+- Keep the original Steep inline annotations. The temporary check driver
+  also allows deserialized Hash diagnostics. A generic declaration for Set
+  supplies its arity without enforcing element types. Only the full runner’s
+  RBS gem copy has its type comments neutralized. Rebuild with
+  `zruby/untyped.patch` and rerun `steep/setup` when upgrading.
 
 The unit runner loads the upstream test files from a copy, replacing
 Bundler setup with explicit paths and invoking Minitest directly. On ZRuby

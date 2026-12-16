@@ -1,0 +1,56 @@
+# Growing Steep from a small subset
+
+After the normal lab setup, use Bash 4+ and host Ruby with Prism 2.3.0
+and RBS 4.3.0. Leave ZRUBY_RELAXED unset. Run from the repository root.
+
+```sh
+steep/verify minimal
+steep/bin/minimal 1 3 8
+BENCH=1 steep/bin/minimal 6
+```
+
+Each stage starts in a fresh directory under .work. Only the listed
+sources go on the experiment load path. No VM rebuild is needed between
+stages. The full runner remains independent.
+
+| Stage | Added | Total files | Explicit method definitions |
+|---|---|---:|---:|
+| 1 | Singleton helpers and basic types | 7 | 31 |
+| 2 | Union | 8 | 42 |
+| 3 | Intersection | 9 | 52 |
+| 4 | Boolean, literal and variable | 12 | 75 |
+| 5 | Tuple and record | 14 | 96 |
+| 6 | Instance, class, self and substitution | 18 | 130 |
+| 7 | RBS namespace and type name, Steep named types | 21 | 183 |
+| 8 | Built-in types | 22 | 196 |
+
+The last stage includes 160 definitions from Steep and 36 from RBS.
+To extend it, append a group to LAYERS in build.rb and exercise the new
+behavior in exercise.rb. Prism locates definitions and the RBS parser
+reads the matching signatures. A missing method signature stops generation.
+SharedInstance uses an instance return type in isolation. TypeName#to_json
+has a local signature because its gem signature is absent. Multiple readers
+are split so each can have its own annotation.
+
+Compare CRuby on original files with ZRuby on both original files and
+copies with generated `#:` comments. Check stdout, exit status and empty
+stderr. From stage 2 a separate process must reject an Integer passed
+to the Union constructor in place of an Array. This checks one contract.
+Coverage of definitions does not imply all paths, aliases, generic
+arguments or instance variables are checked.
+
+## Local timing
+
+Stage 6 times 2,000 operations per sample after loading. Each process
+discards one warmup and reports the median of seven samples, checking
+the final value of each sample. These are medians across five runs
+on Linux x86-64 with CRuby 3.4.6 and patched ReleaseFast ZRuby 8e0a0dc.
+
+| Operation | CRuby | ZRuby original | ZRuby annotated |
+|---|---:|---:|---:|
+| Union construction | 5.76 ms | 16.94 ms | 17.23 ms |
+| Record substitution | 2.84 ms | 6.00 ms | 7.27 ms |
+
+Union timings varied enough to change the ordering of the two ZRuby
+variants. Annotated substitution took longer in all five runs. These
+measurements exclude CLI startup, parsing a project and full type checking.

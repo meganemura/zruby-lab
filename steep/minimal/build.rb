@@ -1,0 +1,121 @@
+# Assemble a fresh subset without putting the full checkout on the load path.
+require "fileutils"
+$LOAD_PATH.unshift File.join(Gem::Specification.find_by_name("prism", "2.3.0").full_gem_path, "lib")
+gem "rbs", "4.3.0"
+require "rbs"
+
+LAYERS = [
+  %w[shared_instance helper any bot top void nil],
+  %w[union],
+  %w[intersection],
+  %w[boolean literal var],
+  %w[tuple record],
+  %w[instance class self interface/substitution],
+  %w[rbs/namespace rbs/type_name name],
+  %w[ast/builtin]
+]
+
+def collect(members, scope, signatures)
+  members.each do |member|
+    case member
+    when RBS::AST::Declarations::Module, RBS::AST::Declarations::Class
+      collect(member.members, scope + [member.name.to_s], signatures)
+    when RBS::AST::Members::MethodDefinition
+      signatures[[scope, member.kind, member.name]] = member.overloads.map { |o| o.method_type.to_s }
+    when RBS::AST::Members::AttrReader
+      signatures[[scope, :reader, member.name]] = [member.type.to_s]
+    end
+  end
+end
+
+class Annotate < Prism::Visitor
+  attr_reader :count
+
+  def initialize(lines, signatures)
+    @lines, @signatures = lines, signatures
+    @scope = []
+    @count = 0
+  end
+
+  def visit_class_node(node)
+    @scope.push(node.constant_path.slice)
+    visit(node.body)
+    @scope.pop
+  end
+  alias visit_module_node visit_class_node
+
+  def visit_def_node(node)
+    insert(node, node.receiver ? :singleton : :instance, node.name)
+    @count += 1
+    super
+  end
+
+  def visit_call_node(node)
+    if node.name == :attr_reader
+      # One reader per annotation, including Record's two fields.
+      indent = " " * node.location.start_column
+      @lines[node.location.start_line - 1] = node.arguments.arguments.map do |arg|
+        name = arg.unescaped.to_sym
+        type = @signatures.fetch([@scope, :reader, name]).fetch(0)
+        "#{indent}#: #{type}\n#{indent}attr_reader :#{name}\n"
+      end.join
+    end
+    super
+  end
+
+  def insert(node, kind, name)
+    signatures = @signatures.fetch([@scope, kind, name])
+    # The standalone module has no RBS type parameter environment.
+    signatures = ["() -> instance"] if @scope.last == "SharedInstance" && name == :instance
+    index = node.location.start_line - 1
+    indent = " " * node.location.start_column
+    @lines[index] = signatures.map { |sig| "#{indent}#: #{sig}\n" }.join + @lines.fetch(index)
+  end
+end
+
+def build(upstream, out, level)
+  files = LAYERS.take(level).flatten.map do |name|
+    next name if name.start_with?("rbs/")
+    name.include?("/") ? "steep/#{name}" : "steep/ast/types/#{name}"
+  end
+  total = 0
+  files.each do |path|
+    if path.start_with?("rbs/")
+      root = Gem.loaded_specs.fetch("rbs").full_gem_path
+      sig = "#{root}/sig/#{File.basename(path).delete("_")}.rbs"
+    else
+      root = upstream
+      sig = "#{root}/sig/#{path}.rbs"
+    end
+    src = File.read("#{root}/lib/#{path}.rb")
+    buffer = RBS::Buffer.new(name: sig, content: File.read(sig))
+    _, _, decls = RBS::Parser.parse_signature(buffer)
+    signatures = {}
+    collect(decls, [], signatures)
+    # No signature for this JSON hook in the pinned RBS gem.
+    signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?untyped state) -> String"] if path == "rbs/type_name"
+    lines = src.lines
+    visitor = Annotate.new(lines, signatures)
+    tree = Prism.parse(src)
+    abort "Invalid Ruby in #{path}" unless tree.success?
+    visitor.visit(tree.value)
+    total += visitor.count
+    {"plain" => src, "typed" => lines.join}.each do |mode, source|
+      file = "#{out}/#{mode}/#{path}.rb"
+      FileUtils.mkdir_p(File.dirname(file))
+      File.write(file, source)
+    end
+  end
+  File.write("#{out}/files", files.join("\n"))
+  puts "Stage #{level}: #{files.size} files, #{total} annotated method definitions"
+end
+
+upstream, out, *stages = ARGV
+valid = (1..LAYERS.size).map(&:to_s)
+stages = valid if stages.empty?
+unless (stages - valid).empty?
+  warn "Expected stages 1..#{LAYERS.size}"
+  exit 2
+end
+File.write("#{out}/stages", stages.join("\n") + "\n")
+stages.each { |stage| build(upstream, "#{out}/#{stage}", stage.to_i) }

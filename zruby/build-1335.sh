@@ -25,6 +25,7 @@ git apply "$lab/zruby/constants.patch"
 git apply "$lab/zruby/const-missing.patch"
 git apply "$lab/zruby/call-site.patch"
 git apply "$lab/zruby/raise.patch"
+git apply "$lab/zruby/untyped.patch"
 if [[ ${INDEX_COMMENTS:-0} == 1 ]]; then
   git apply "$lab/zruby/comment-index.patch"
 fi

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lab=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$lab"
+prefix=${ZRUBY_PREFIX:-$lab/.work/zruby/zig-out}
+out=$(mktemp -d "$lab/.work/minimal.XXXXXXXX")
+echo "Outputs: $out"
+ruby steep/minimal/build.rb .work/steep "$out" "$@"
+mapfile -t stages < "$out/stages"
+for n in "${stages[@]}"; do
+  dir="$out/$n"
+  for engine in cruby plain typed; do
+    cmd=("$prefix/bin/zruby" -I"$dir/$engine")
+    if [[ $engine == cruby ]]; then cmd=(ruby -I"$dir/plain"); fi
+    status=0
+    "${cmd[@]}" steep/minimal/exercise.rb "$dir/files" >"$dir/$engine.out" 2>"$dir/$engine.err" || status=$?
+    echo "$status" >"$dir/$engine.status"
+    if ((status)) || [[ -s $dir/$engine.err ]]; then
+      cat "$dir/$engine.err" >&2
+      echo "Failed stage $n on $engine (exit $status)" >&2
+      exit 1
+    fi
+    if [[ $engine != cruby ]]; then diff -u "$dir/cruby.out" "$dir/$engine.out"; fi
+  done
+  if ((n >= 2)); then
+    if "$prefix/bin/zruby" -I"$dir/typed" steep/minimal/exercise.rb "$dir/files" reject \
+        >"$dir/reject.out" 2>"$dir/reject.err" ||
+        ! grep -Fq 'expected Array, got Integer (TypeError)' "$dir/reject.err"; then
+      echo "Expected an enforced Array contract at stage $n" >&2
+      exit 1
+    fi
+  fi
+done
+if [[ ${BENCH:-0} == 1 ]]; then
+  dir="$out/6"
+  [[ -d $dir ]] || { echo "Include stage 6 for BENCH=1" >&2; exit 2; }
+  for engine in cruby plain typed; do
+    cmd=("$prefix/bin/zruby" -I"$dir/$engine")
+    if [[ $engine == cruby ]]; then cmd=(ruby -I"$dir/plain"); fi
+    echo "$engine"
+    "${cmd[@]}" steep/minimal/bench.rb "$dir/files" | tee "$dir/$engine.times"
+  done
+fi

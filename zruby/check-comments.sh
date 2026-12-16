@@ -16,3 +16,17 @@ number("a")' 'expected Integer, got String'
 expect_type_error 'Object.new #: Array[Integer]' 'names a class other than'
 expect_type_error '# Outer comment
 eval("Object.new #: Array[Integer]")' 'names a class other than'
+
+# Some Ruby layouts have no corresponding compiler atom. An untyped slot
+# accepts them, while a concrete slot must still reject the wrong class.
+"$zruby" -e 'Record = Struct.new(:id)
+items = [] #: Array[untyped]
+items << (1..2)
+records = {} #: Hash[String, untyped]
+records["a"] = Record.new(42)
+raise unless items.first == (1..2) && records["a"].id == 42'
+expect_type_error 'items = [] #: Array[Integer]
+items << (1..2)' 'expected Integer, got Range'
+expect_type_error 'class Record; end
+records = {} #: Hash[String, Record]
+records["a"] = (1..2)' 'expected Record, got Range'
