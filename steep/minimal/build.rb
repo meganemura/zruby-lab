@@ -89,8 +89,16 @@ class Annotate < Prism::Visitor
     end
   end
 
+  def visit_singleton_class_node(node)
+    raise "Expected class << self" unless node.expression.is_a?(Prism::SelfNode)
+    previous = @singleton_scope
+    @singleton_scope = @scope.dup
+    visit(node.body)
+    @singleton_scope = previous
+  end
+
   def visit_def_node(node)
-    insert(node, node.receiver ? :singleton : :instance, node.name)
+    insert(node, (node.receiver || @scope == @singleton_scope) ? :singleton : :instance, node.name)
     @count += 1
     super
   end
@@ -119,6 +127,9 @@ class Annotate < Prism::Visitor
     # Use the implementation keyword defaults where overloads require different groups.
     if @scope == %w[Steep Interface Builder Config] && name == :initialize
       signatures = ["(self_type: AST::Types::t?, ?class_type: AST::Types::t?, ?instance_type: AST::Types::t?, variable_bounds: Hash[Symbol, AST::Types::t?]) -> void"]
+    elsif @scope == %w[Steep Server Master] && name == :start_type_check
+      # The two overloads require different keyword groups.
+      signatures = ["(last_request: TypeCheckController::Request?, ?request: TypeCheckController::Request?, ?progress: WorkDoneProgress?, ?include_unchanged: bool, ?report_progress_threshold: Integer, ?needs_response: bool?) -> void"]
     elsif @scope == %w[Steep Diagnostic Signature] && name == :from_rbs_error
       # SignatureService passes nil for errors that need no type conversion.
       signatures = signatures.map { |sig| sig.sub("factory: AST::Types::Factory", "factory: AST::Types::Factory?") }
@@ -173,7 +184,10 @@ def annotate(path, src, sig)
   content = File.read(sig)
   # The isolated UseMap has no declarations for wildcard expansion.
   if path == "steep/drivers/utils/driver_helper"
+    # Resolve the transport constants used by DriverHelper.
     content = content.sub("use LanguageServer::Protocol::Transport::Io::*", "use LanguageServer::Protocol::Transport::Io::Reader, LanguageServer::Protocol::Transport::Io::Writer")
+  elsif path == "steep/server/type_check_worker"
+    content = content.sub("Steep::Services::*", "Steep::Services::TypeCheckService, Steep::Services::StatsCalculator")
   end
   buffer = RBS::Buffer.new(name: sig, content: content)
   _, directives, decls = RBS::Parser.parse_signature(buffer)
@@ -183,6 +197,30 @@ def annotate(path, src, sig)
   end
   signatures = {}
   collect(decls, [], signatures, imports)
+  if path == "steep/type_inference/method_params"
+    # Anonymous block parameters have a nil name.
+    params = %w[Steep TypeInference MethodParams]
+    block = params + ["BlockParameter"]
+    signatures[[block, :reader, :name]] = ["Symbol?"]
+    signatures.fetch([block, :instance, :initialize]).each { |sig| sig.sub!("name: Symbol,", "name: Symbol?,") }
+    signatures.fetch([params, :instance, :each]).each { |sig| sig.sub!("(Symbol, AST::", "(Symbol?, AST::") }
+    signatures.fetch([params, :reader, :params]).each { |sig| sig.sub!("Hash[Symbol,", "Hash[Symbol?,") }
+  end
+  if path == "steep/type_inference/type_env"
+    # LogicTypeInterpreter looks up nil for a call with an implicit receiver.
+    signatures.fetch([%w[Steep TypeInference TypeEnv], :instance, :[]]) << "(nil) -> nil"
+  end
+  if path == "steep/type_construction"
+    # The class or module name may be unresolved.
+    signatures.fetch([%w[Steep TypeConstruction], :instance, :implement_module]).each do |sig|
+      sig.sub!("module_name: RBS::TypeName,", "module_name: RBS::TypeName?,")
+    end
+  end
+  signatures[[%w[Steep Server ChangeBuffer], :reader, :mutex]] ||= ["Mutex"] if path == "steep/server/change_buffer"
+  if path == "steep/server/master"
+    signatures[[%w[Steep Server Master ReceiveMessageJob], :instance, :response?]] ||=
+      signatures.fetch([%w[Steep Server Master MessageUtils], :instance, :response?])
+  end
   # Check declares this reader without assigning @targets.
   signatures[[%w[Steep Drivers Check], :reader, :targets]] ||= ["nil"] if path == "steep/drivers/check"
   # No signature for this JSON hook in the pinned RBS gem.
@@ -311,7 +349,16 @@ end
 def build_cli(upstream, dir)
   dest = File.join(dir, "cli")
   FileUtils.cp_r("#{dir}/typed/.", dest)
-  extra = %w[steep/cli steep/drivers/check steep/drivers/utils/driver_helper steep/path_helper]
+  extra = %w[
+    daemon cli drivers/check drivers/utils/driver_helper path_helper located_value thread_waiter
+    type_inference/block_params type_inference/multiple_assignment type_inference/case_when locator
+    services/stats_calculator server/custom_methods server/work_done_progress server/delay_queue
+    server/master server/change_buffer server/base_worker server/worker_process server/spawn_launcher server/fork_launcher server/worker_launcher
+    server/type_check_worker server/target_group_files server/type_check_controller server/type_check_database
+    server/rbs_entry_builder server/signature_change_detector server/command_socket expectations
+    drivers/utils/jobs_option drivers/checkfile drivers/stats drivers/annotations drivers/print_project
+    drivers/init drivers/vendor drivers/worker drivers/start_server drivers/stop_server drivers/query
+  ].map { |name| "steep/#{name}" }
   total = extra.sum do |path|
     file = "#{dest}/#{path}.rb"
     FileUtils.mkdir_p(File.dirname(file))

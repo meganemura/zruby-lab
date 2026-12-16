@@ -171,22 +171,64 @@ GitHub Actions annotations with colors disabled. No server is started.
 
 Set `MINIMAL_CLI=1` with stage 26 to run the full Steep executable
 on CRuby, ordinary lab ZRuby and ZRuby with an annotated overlay.
-The overlay adds CLI, Drivers::Check, DriverHelper and PathHelper
-to the generated subset, for 88 files and 1,571 annotated method
+The overlay adds 41 files covering the CLI, drivers, type inference,
+worker launchers, target selection, the master and type check workers.
+Together with the subset this gives 125 files and 1,989 annotated method
 definitions. Remaining dependencies load from the normal lab setup.
-The generator preserves the lab's Check patch, types its unused targets
-reader as nil and expands the transport wildcard import into Reader and
-Writer for the isolated RBS resolver.
+
+The generator preserves the lab's Check patch and types its unused targets
+reader as nil. It resolves wildcard imports for transport and service
+classes explicitly and uses the mutex type from ChangeBuffer's required
+interface. Master#start_type_check accepts two keyword combinations.
+The generated signature retains the common required keyword and makes
+the others optional, losing the constraint on which groups go together.
 
 Before checking files, a separate ZRuby process verifies that every
 generated file is loaded and that passing an Integer as CLI argv
 triggers an Array contract error. The three CLI runs must exit 1
 for the formatter in code and github modes, with the diagnostic body
 also found in the annotated subset output. All must exit 0 for the
-valid file. Compare stdout after normalizing only the randomly chosen
-success emoji and require empty stderr. Raw streams and statuses remain
+valid file. The two-worker case checks both files and must emit one
+success mark and one failure mark. Compare stdout after normalizing
+their order and the random success emoji. Require empty stderr even
+when the status matches because a worker exception can leave the CLI
+reporting success. Raw streams and statuses remain
 in the stage directory. See [timings](../bench/README.md) to reuse the
-overlay for benchmarks.
+overlay for benchmarks. To compare upstream smoke projects against
+CRuby, set `out` to the directory printed by the minimal runner and run
+
+```sh
+LAB_TYPED_DIR="$out/26/cli" steep/bin/smoke
+```
+
+With the 125-file overlay and Steep 212eb6f, all 45 smoke projects
+matched CRuby on stdout, stderr and exit status. Both engines returned
+1 for diagnostics-ruby-unsat and enumerator because of differences
+from the stored expectations. The other 43 returned 0.
+
+### Replaying a worker failure
+
+When a worker exits early, the CLI can hide the original exception.
+Run the same project through TypeCheckService in the foreground to see
+the offending annotation and backtrace. Use an absolute path for `out`.
+
+```sh
+lab=$PWD
+(
+  cd .work/steep/smoke/block_given || exit 1
+  LAB_TYPED_DIR="$out/26/cli" LAB_SCRIPT="$lab/steep/minimal/replay.rb" "$lab/steep/run"
+)
+```
+
+This probe prints Ruby diagnostic codes before CLI filtering. It skips
+worker scheduling, signature validation and expectation matching. Use
+the smoke runner for the actual comparison.
+
+The smoke cases exposed three inputs where Steep passes nil through
+a narrower upstream signature. Generated annotations allow a missing
+name for anonymous block parameters, an unresolved class or module
+name in `implement_module`, and `TypeEnv[nil]` for a call without an
+explicit receiver. The last lookup returns nil.
 
 ## Annotation generation
 

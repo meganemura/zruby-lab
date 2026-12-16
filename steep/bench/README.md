@@ -52,7 +52,7 @@ upstream annotations and lab patches.
 
 One Linux x86-64 run with CRuby 3.4.6, patched ReleaseFast ZRuby
 8e0a0dc, Steep 2.2.0 and RBS 4.3.0 gave these medians after warmup.
-The CLI overlay included 88 generated files.
+This run used the 88-file overlay from commit ba84015, before worker annotations were added.
 
 | Case | CRuby | ZRuby | ZRuby with overlay |
 | --- | ---: | ---: | ---: |

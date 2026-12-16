@@ -17,16 +17,25 @@ commands = {
   typed: [runner]
 }
 subset = File.read("#{dir}/typed.out")
-[["code", "lib/formatter.rb", 1], ["github", "lib/formatter.rb", 1], ["code", "lib/sub/good.rb", 0]].each do |style, file, expected|
+[
+  ["code", 1, 1, "lib/formatter.rb"],
+  ["github", 1, 1, "lib/formatter.rb"],
+  ["code", 1, 0, "lib/sub/good.rb"],
+  ["code", 2, 1, "lib/formatter.rb", "lib/sub/good.rb"]
+].each do |style, jobs, expected, *files|
   outputs = commands.map do |engine, cmd|
     env = engine == :typed ? typed : {"LAB_TYPED_DIR" => nil}
     out, err, status = Open3.capture3(env, "timeout", ENV.fetch("TIMEOUT", "300"), *cmd,
-                                     "check", "-j1", "--format=#{style}", file, chdir: "#{dir}/project")
-    label = "#{engine}-#{style}-#{File.basename(file)}"
+                                     "check", "-j#{jobs}", "--format=#{style}", *files, chdir: "#{dir}/project")
+    label = "#{engine}-#{style}-j#{jobs}-#{File.basename(files.first)}"
     File.write("#{dir}/#{label}.stdout", out)
     File.write("#{dir}/#{label}.stderr", err)
     File.write("#{dir}/#{label}.status", "#{status.exitstatus}\n")
     abort "#{label} failed (#{status.inspect}) #{err}" unless status.exitstatus == expected && err.empty?
+    if jobs > 1
+      # Both files must finish. Only the order of the progress marks varies.
+      raise label unless out.sub!(/\A# Type checking files:\n\n(?:F\.|\.F)\n/, "# Type checking files:\n\n.F\n")
+    end
     if expected.zero?
       # Steep picks a random drink for each successful run.
       raise label unless out.sub!(/^No type error detected\. [🫖🍵🧋🧉]$/, "No type error detected.")
@@ -36,6 +45,6 @@ subset = File.read("#{dir}/typed.out")
     end
     out
   end
-  raise "#{file} #{style} output differs" unless outputs.uniq.size == 1
-  puts "#{file} #{style} exit #{expected}"
+  raise "#{files.join(" ")} #{style} -j#{jobs} output differs" unless outputs.uniq.size == 1
+  puts "#{files.join(" ")} #{style} -j#{jobs} exit #{expected}"
 end
