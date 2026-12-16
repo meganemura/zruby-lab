@@ -27,6 +27,9 @@ The script applies patches once to a fresh checkout. Set
 genbuiltins tool in Debug mode. This keeps the requested optimization
 level for ZRuby. The two generators produced byte-identical builtin data
 on the tested Linux host.
+Set `INDEX_COMMENTS=1` on the initial build to try the optional compiler
+[comment index](steep/bench/README.md#compiler-comment-index). It works
+with the ordinary Steep runner and the original Prism files.
 For subsequent builds, reuse the checkout and Zig cache with
 `(cd .work/zruby && zig build -j4 -Doptimize=ReleaseFast)`.
 Set ZRUBY_PREFIX to an absolute installation prefix for a separate build.

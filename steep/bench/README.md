@@ -91,3 +91,29 @@ the experimental loader gave these results.
 
 The largest change is at startup. The small difference for repeated
 edits is within the variation seen between runs.
+
+## Compiler comment index
+
+The optional `INDEX_COMMENTS=1` build indexes Prism comment offsets once
+per compiler. Leading and trailing annotation lookups use binary search.
+Nested parsers and comments outside source order use the original scan.
+The index takes memory proportional to the number of comments until the
+compiler is released. This experiment works independently of the Ruby
+loader above. Leave `LAB_FAST_LOAD` unset to measure it in isolation.
+
+For an existing patched checkout, build into a separate prefix from the
+lab root. Apply the patch only once.
+
+```sh
+export ZRUBY_PREFIX="$PWD/.work/indexed"
+git -C .work/zruby apply "$PWD/zruby/comment-index.patch"
+(cd .work/zruby && zig build -j4 -Doptimize=ReleaseFast -p "$ZRUBY_PREFIX")
+steep/setup
+steep/verify quick smoke core
+steep/bin/bench require
+steep/bin/bench
+```
+
+In single instrumented runs, loading the original `prism/node` took
+about 2.38 s with the baseline compiler and 0.21 s with the index.
+These measurements cover one require call within Steep startup.

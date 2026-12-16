@@ -1,0 +1,176 @@
+--- a/src/frontend/compiler.zig
++++ b/src/frontend/compiler.zig
+@@ -43,6 +43,7 @@
+ 
+ pub const Compiler = struct {
+     parser: *c.pm_parser_t,
++    comment_index: prism.CommentIndex,
+     allocator: std.mem.Allocator,
+     scope_ids: u32 = 0,
+     builtin_table: ?[]const primitive.Builtin = null,
+@@ -340,15 +341,18 @@
+ 
+         cc.* = Compiler{
+             .parser = p,
++            .comment_index = undefined,
+             .allocator = allocator,
+             .origins = origins,
+             .file = undefined,
+         };
+         cc.file = try origins.sources.addFileWithLine(allocator, path, prism.source(p), first_line);
++        cc.comment_index = try prism.CommentIndex.init(allocator, p);
+         return cc;
+     }
+ 
+     pub fn deinit(self: *Compiler, allocator: std.mem.Allocator) void {
++        allocator.free(self.comment_index.items);
+         // Only reached when `compile` never ran or failed; a successful compile
+         // hands the table to the root function.
+         if (self.origins_owned) {
+@@ -1876,7 +1880,7 @@
+     fn typedNew(cc: *Compiler, scope: *Scope, call: *const c.pm_call_node_t) !?rbs.TypeApplication {
+         const recv = call.*.receiver orelse return null;
+         if (!std.mem.eql(u8, cc.stringFromId(call.*.name), "new")) return null;
+-        const cm = prism.trailingComment(cc.parser, @ptrCast(call)) orelse return null;
++        const cm = cc.comment_index.trailing(cc.parser, @ptrCast(call)) orelse return null;
+         const line = prism.lineAt(cc.parser, cm.start);
+         // The instruction arena: the class paths outlive the compile.
+         const read = try rbs.readTypeApplication(scope.arena.allocator(), cm.text, cc.method_type_params);
+@@ -1906,7 +1910,7 @@
+     /// The type arguments a `#: Array[...]` right after a literal of `class` binds.
+     /// A comment naming anything else is an assertion.
+     fn typedLiteral(cc: *Compiler, scope: *Scope, node: *const c.pm_node_t, class: []const u8) !?rbs.TypeApplication {
+-        const cm = prism.trailingComment(cc.parser, node) orelse return null;
++        const cm = cc.comment_index.trailing(cc.parser, node) orelse return null;
+         const read = try rbs.readTypeApplication(scope.arena.allocator(), cm.text, cc.method_type_params);
+         if (read.warning) |w| try cc.addWarning(prism.lineAt(cc.parser, cm.start), w);
+         const app = read.app orelse return null;
+@@ -3464,7 +3468,7 @@
+ 
+     fn leadingLock(cc: *const Compiler, node: *const c.pm_node_t) rbs.Lock {
+         var lock: rbs.Lock = .none;
+-        var it = prism.leadingComments(cc.parser, node);
++        var it = cc.comment_index.leading(cc.parser, node);
+         while (it.next()) |cm| {
+             const tag = rbs.tagOf(cm.text) orelse continue;
+             lock = lock.merge(tag);
+@@ -3478,7 +3482,7 @@
+     fn declaredTypes(cc: *Compiler, scope: *Scope, def: *const c.pm_def_node_t, opt_kw_names: []const []const u8) !rbs.Annotations {
+         var comments: std.ArrayList([]const u8) = .empty;
+         defer comments.deinit(cc.allocator);
+-        var it = prism.leadingComments(cc.parser, @ptrCast(def));
++        var it = cc.comment_index.leading(cc.parser, @ptrCast(def));
+         while (it.next()) |cm| try comments.append(cc.allocator, cm.text);
+         if (comments.items.len == 0) return .{};
+         // Read upward from the `def`; overloads are tried in the order written.
+@@ -3681,7 +3685,7 @@
+ 
+     fn classTypeParams(cc: *Compiler, arena: std.mem.Allocator, node: *const c.pm_node_t) !rbs.TypeParams {
+         var comments: std.ArrayList([]const u8) = .empty;
+-        var it = prism.leadingComments(cc.parser, node);
++        var it = cc.comment_index.leading(cc.parser, node);
+         while (it.next()) |cm| try comments.append(arena, cm.text);
+         const parsed = try rbs.readTypeParams(arena, comments.items);
+         if (parsed.warning) |w| try cc.addWarning(prism.lineAt(cc.parser, node.location.start), w);
+@@ -3755,7 +3759,7 @@
+         } else return;
+         const argnode = call.*.arguments orelse return;
+ 
+-        var it = prism.leadingComments(cc.parser, @ptrCast(call));
++        var it = cc.comment_index.leading(cc.parser, @ptrCast(call));
+         const cm = while (it.next()) |cm| {
+             if (rbs.isColonAnnotation(cm.text)) break cm;
+         } else return;
+@@ -3789,7 +3793,7 @@
+             } else true;
+             if (first) try written.append(arena, ivar);
+ 
+-            const cm = prism.trailingComment(cc.parser, stmt);
++            const cm = cc.comment_index.trailing(cc.parser, stmt);
+             if (cm == null or !rbs.isColonAnnotation(cm.?.text)) {
+                 if (!first) continue;
+                 const check = cc.assignedParamCheck(params, def, write.*.value) orelse continue;
+@@ -3814,7 +3818,7 @@
+     fn signatureParams(cc: *Compiler, arena: std.mem.Allocator, def: *const c.pm_def_node_t) ![]const rbs.Param {
+         const params = def.*.parameters orelse return &.{};
+         var comments: std.ArrayList([]const u8) = .empty;
+-        var it = prism.leadingComments(cc.parser, @ptrCast(def));
++        var it = cc.comment_index.leading(cc.parser, @ptrCast(def));
+         while (it.next()) |cm| try comments.append(arena, cm.text);
+         if (comments.items.len == 0) return &.{};
+         std.mem.reverse([]const u8, comments.items);
+diff --git a/src/frontend/prism.zig b/src/frontend/prism.zig
+index 531b7e8..cf13151 100644
+--- a/src/frontend/prism.zig
++++ b/src/frontend/prism.zig
+@@ -364,6 +364,54 @@ pub const Comment = struct {
+     kind: c.pm_comment_type_t, // PM_COMMENT_INLINE | PM_COMMENT_EMBDOC
+ };
+ 
++/// Keep the linked-list lookup for nested eval parsers and unsorted input.
++pub const CommentIndex = struct {
++    parser: *const c.pm_parser_t,
++    items: []Comment,
++
++    pub fn init(allocator: std.mem.Allocator, parser: *const c.pm_parser_t) !CommentIndex {
++        var list: std.ArrayList(Comment) = .empty;
++        defer list.deinit(allocator);
++        var it = c.pm_parser_comments_first(parser);
++        while (it) |cm| : (it = c.pm_comment_next(cm)) {
++            const loc = c.pm_comment_location(cm);
++            if (list.items.len > 0 and list.items[list.items.len - 1].end >= loc.start)
++                return .{ .parser = parser, .items = &.{} };
++            try list.append(allocator, .{ .text = text(parser, loc), .start = loc.start, .end = locEnd(loc), .kind = c.pm_comment_type(cm) });
++        }
++        return .{ .parser = parser, .items = try list.toOwnedSlice(allocator) };
++    }
++
++    pub fn leading(self: CommentIndex, parser: *const c.pm_parser_t, node: *const c.pm_node_t) LeadingComments {
++        var it = leadingComments(parser, node);
++        if (parser == self.parser and self.items.len != 0) {
++            var lo: usize = 0;
++            var hi = self.items.len;
++            while (lo < hi) {
++                const mid = lo + (hi - lo) / 2;
++                if (self.items[mid].end <= it.at) lo = mid + 1 else hi = mid;
++            }
++            it.before = self.items[0..lo];
++        }
++        return it;
++    }
++
++    pub fn trailing(self: CommentIndex, parser: *const c.pm_parser_t, node: *const c.pm_node_t) ?Comment {
++        if (parser != self.parser or self.items.len == 0) return trailingComment(parser, node);
++        const end = locEnd(node.location);
++        var lo: usize = 0;
++        var hi = self.items.len;
++        while (lo < hi) {
++            const mid = lo + (hi - lo) / 2;
++            if (self.items[mid].start < end) lo = mid + 1 else hi = mid;
++        }
++        if (lo == self.items.len) return null;
++        const cm = self.items[lo];
++        for (source(parser)[end..cm.start]) |ch| if (ch != ' ' and ch != '\t') return null;
++        return cm;
++    }
++};
++
+ /// The nearest comment ending at or before `offset`, whatever lies between.
+ fn commentEndingBefore(parser: *const c.pm_parser_t, offset: u32) ?Comment {
+     var best: ?Comment = null;
+@@ -418,9 +466,14 @@ pub fn precedingComment(parser: *const c.pm_parser_t, node: *const c.pm_node_t)
+ pub const LeadingComments = struct {
+     parser: *const c.pm_parser_t,
+     at: u32,
++    before: ?[]const Comment = null,
+ 
+     pub fn next(self: *LeadingComments) ?Comment {
+-        const cm = commentEndingBefore(self.parser, self.at) orelse return null;
++        const cm = if (self.before) |items| blk: {
++            if (items.len == 0) return null;
++            self.before = items[0 .. items.len - 1];
++            break :blk items[items.len - 1];
++        } else commentEndingBefore(self.parser, self.at) orelse return null;
+         if (!onlyBlankUntil(self.parser, cm.end, self.at)) return null;
+         if (!onlyBlankBeforeOnLine(self.parser, cm.start)) return null;
+         self.at = cm.start;

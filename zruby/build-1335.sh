@@ -23,4 +23,7 @@ git apply "$lab/zruby/arity.patch"
 git apply "$lab/zruby/env.patch"
 git apply "$lab/zruby/constants.patch"
 git apply "$lab/zruby/const-missing.patch"
+if [[ ${INDEX_COMMENTS:-0} == 1 ]]; then
+  git apply "$lab/zruby/comment-index.patch"
+fi
 zig build -j4 "$@"
