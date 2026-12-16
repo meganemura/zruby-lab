@@ -206,6 +206,46 @@ matched CRuby on stdout, stderr and exit status. Both engines returned
 1 for diagnostics-ruby-unsat and enumerator because of differences
 from the stored expectations. The other 43 returned 0.
 
+### Annotated verification
+
+```sh
+CORE_JOBS=2 steep/verify annotated
+steep/verify annotated commands smoke
+steep/verify annotated compare-self
+```
+
+The first command runs `core` then `compare-self`. Each invocation builds
+the stage 26 files once in a fresh directory, without running the smaller
+stages or rebuilding ZRuby. Use the normal lab setup with LAB_FAST_LOAD
+and ZRUBY_RELAXED unset. The CRuby reference uses the upstream sources.
+
+The CLI, smoke and self-check stages use `26/cli`. The self-check
+runs the annotated checker on the original Steep checkout. Its
+Steepfile passes a String to collection_config and absolute_path,
+so both generated methods accept String or Pathname. Anonymous rest
+parameters can have nil names. Block destructuring can pass an AST
+node to the annotation lookup before extracting the variable name.
+Group path enumeration allows an explicit false value for
+`include_sub_groups` when iterating a group.
+
+Core tests use a separate copy under `26/unit`. Several upstream tests
+pass partial objects that violate production signatures. The generator
+in [unit.rb](unit.rb) adjusts only annotation comments in 14 of the 125 files in this copy.
+Examples include missing worker streams and progress reporters,
+StringIO output, a nil typing context, symbol keys for AST nodes,
+and a missing node when consuming parameters from `foo()`. A missing annotation
+stops generation. Passing this stage establishes test parity with
+those allowances. It does not establish that every test double meets
+the CLI contracts. Unit and self-check entry points verify that the
+generated files are loaded, except for the CLI entry point in tests
+that do not require it.
+
+On Steep 212eb6f the annotated core run matched CRuby for 1,197 tests
+and 5,320 assertions across 54 full suites and selected MasterTest cases.
+Both skipped the same validation test for changed RBS alias resolution.
+The annotated CLI and CRuby both completed the full self-check with no
+type errors and matching normalized diagnostics and logs.
+
 ### Replaying a worker failure
 
 When a worker exits early, the CLI can hide the original exception.

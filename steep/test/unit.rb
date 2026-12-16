@@ -9,6 +9,7 @@ cases = ARGV.empty? ? Dir.glob("#{root}/**/*_test.rb").sort : ARGV.map { |name| 
 ARGV.replace(["--seed", "42"])
 ARGV.push("-n", ENV.fetch("TEST_NAME")) if ENV["TEST_NAME"]
 cases.each { |file| require file }
+require_relative "../minimal/loaded" if RUBY_ENGINE == "zruby" && ENV["LAB_TYPED_DIR"]
 if ENV["LAB_CASES"]
   module LabCaseResults
     def record(result)

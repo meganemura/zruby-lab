@@ -142,7 +142,7 @@ class Annotate < Prism::Visitor
     elsif @scope == %w[Steep Diagnostic Ruby IncompatibleArgumentForwarding] && name == :initialize
       signatures = ["(method_name: Symbol, node: Parser::AST::Node, ?params_pair: [Interface::Function::Params, Interface::Function::Params]?, ?block_pair: [Interface::Block?, Interface::Block?]?, result: Subtyping::Result::t) -> void"]
     elsif @scope == %w[Steep AST Annotation Collection] && name == :var_type
-      signatures = ["(?lvar: Symbol?, ?ivar: Symbol?, ?const: RBS::TypeName?) -> Types::t?"]
+      signatures = ["(?lvar: Symbol | Parser::AST::Node | nil, ?ivar: Symbol?, ?const: RBS::TypeName?) -> Types::t?"]
     elsif @scope == %w[Steep AnnotationParser SyntaxError] && name == :initialize
       signatures = ["(source: String, location: RBS::Location[untyped, untyped], ?exn: Exception?, ?message: String?) -> void"]
     elsif @scope == %w[Steep Subtyping Constraints] && name == :solution
@@ -197,12 +197,25 @@ def annotate(path, src, sig)
   end
   signatures = {}
   collect(decls, [], signatures, imports)
+  # The upstream Steepfile passes the collection path as a String.
+  if path == "steep/project/dsl"
+    signatures[[%w[Steep Project DSL LibraryOptions], :instance, :collection_config]] = ["(Pathname | String) -> void"]
+  elsif path == "steep/project"
+    signatures[[%w[Steep Project], :instance, :absolute_path]] = ["(Pathname | String) -> Pathname"]
+  end
+  if path == "steep/server/target_group_files"
+    # The enumerator passes include_sub_groups: false even for groups.
+    methods = signatures.fetch([%w[Steep Server TargetGroupFiles PathEnumerator], :instance, :each_group_path])
+    methods.map! { |sig| sig.sub("::Steep::Project::Group)", "::Steep::Project::Group, ?include_sub_groups: false)") }
+  end
   if path == "steep/type_inference/method_params"
-    # Anonymous block parameters have a nil name.
+    # Anonymous block and rest parameters have nil names.
     params = %w[Steep TypeInference MethodParams]
-    block = params + ["BlockParameter"]
-    signatures[[block, :reader, :name]] = ["Symbol?"]
-    signatures.fetch([block, :instance, :initialize]).each { |sig| sig.sub!("name: Symbol,", "name: Symbol?,") }
+    %w[BlockParameter BaseRestParameter].each do |kind|
+      parameter = params + [kind]
+      signatures[[parameter, :reader, :name]] = ["Symbol?"]
+      signatures.fetch([parameter, :instance, :initialize]).each { |sig| sig.sub!("name: Symbol,", "name: Symbol?,") }
+    end
     signatures.fetch([params, :instance, :each]).each { |sig| sig.sub!("(Symbol, AST::", "(Symbol?, AST::") }
     signatures.fetch([params, :reader, :params]).each { |sig| sig.sub!("Hash[Symbol,", "Hash[Symbol?,") }
   end

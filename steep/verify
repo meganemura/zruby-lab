@@ -2,6 +2,26 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 prefix=${ZRUBY_PREFIX:-$PWD/.work/zruby/zig-out}
+if [[ ${1:-} == annotated ]]; then
+  shift
+  if (( $# == 0 )); then set -- core compare-self; fi
+  out=$(mktemp -d "$PWD/.work/annotated.XXXXXXXX")
+  echo "Generated files: $out"
+  MINIMAL_CLI=1 ruby steep/minimal/build.rb .work/steep "$out" 26
+  for stage in "$@"; do
+    case "$stage" in
+      core)
+        ruby steep/minimal/unit.rb "$out/26/cli" "$out/26/unit"
+        LAB_TYPED_DIR="$out/26/unit" steep/verify core
+        ;;
+      compare-self|smoke|commands)
+        LAB_TYPED_DIR="$out/26/cli" steep/verify "$stage"
+        ;;
+      *) echo "Expected core, compare-self, smoke or commands" >&2; exit 2 ;;
+    esac
+  done
+  exit 0
+fi
 if (( $# == 0 )); then set -- quick; fi
 for stage in "$@"; do
   echo "== $stage =="
