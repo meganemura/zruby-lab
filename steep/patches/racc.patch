@@ -1,0 +1,77 @@
+--- a/cparse.c
++++ b/cparse.c
+@@ -103,7 +103,8 @@
+ {
+     if (len < 0) return Qnil;  /* system error */
+     if (len > RARRAY_LEN(stack)) len = RARRAY_LEN(stack);
+-    return rb_ary_subseq(stack, RARRAY_LEN(stack) - len, len);
++    return rb_funcall(stack, rb_intern("[]"), 2,
++                      LONG2NUM(RARRAY_LEN(stack) - len), LONG2NUM(len));
+ }
+ 
+ static void
+@@ -207,6 +208,6 @@
+ static void shift(struct cparse_params* v, long act, VALUE tok, VALUE val);
+ static int reduce(struct cparse_params* v, long act);
+-static rb_block_call_func reduce0;
++static VALUE reduce0(RB_BLOCK_CALL_FUNC_ARGLIST(_, data));
+ 
+ #ifdef DEBUG
+ # define D_puts(msg)        if (v->sys_debug) puts(msg)
+@@ -277,7 +278,7 @@
+ static void
+ call_lexer(struct cparse_params *v)
+ {
+-    rb_block_call(v->lexer, v->lexmid, 0, NULL, lexer_i, v->value_v);
++    rb_funcall(v->value_v, rb_intern("lab_lex"), 2, v->lexer, ID2SYM(v->lexmid));
+ }
+ 
+ static VALUE
+@@ -291,8 +292,8 @@
+     extract_user_token(v, block_args, &tok, &val);
+     parse_main(v, tok, val, 1);
+     if (v->fin && v->fin != CP_FIN_ACCEPT)
+-       rb_iter_break();
+-    return Qnil;
++       return Qfalse;
++    return Qtrue;
+ }
+ 
+ static VALUE
+@@ -679,7 +680,7 @@
+ {
+     VALUE code;
+     v->ruleno = -act * 3;
+-    code = rb_catch("racc_jump", reduce0, v->value_v);
++    code = rb_funcall(v->value_v, rb_intern("lab_reduce"), 0);
+     v->errstatus = num_to_long(rb_ivar_get(v->parser, id_errstatus));
+     return NUM2INT(code);
+ }
+@@ -793,6 +794,18 @@
+                           Ruby Interface
+ ----------------------------------------------------------------------- */
+ 
++static VALUE
++lab_reduce_step(VALUE self)
++{
++    return reduce0(Qnil, self, 0, NULL, Qnil);
++}
++
++static VALUE
++lab_lexer_step(VALUE self, VALUE token)
++{
++    return lexer_i(token, self, 1, &token, Qnil);
++}
++
+ void
+ Init_cparse(void)
+ {
+@@ -819,6 +832,8 @@
+         rb_str_new2("$originalId: cparse.c,v 1.8 2006/07/06 11:39:46 aamine Exp $"));
+ 
+     CparseParams = rb_define_class_under(Racc, "CparseParams", rb_cObject);
++    rb_define_private_method(CparseParams, "lab_reduce_step", lab_reduce_step, 0);
++    rb_define_private_method(CparseParams, "lab_lexer_step", lab_lexer_step, 1);
+     rb_undef_alloc_func(CparseParams);
+     rb_undef_method(CparseParams, "initialize");
+     rb_undef_method(CparseParams, "initialize_copy");

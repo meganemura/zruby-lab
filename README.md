@@ -84,7 +84,8 @@ logger timestamps and process IDs, retaining messages and rejecting fatal errors
 
 ## Bundler experiment
 
-Run `steep/verify bundle` with Bundler on PATH and all reference gems
+Run `steep/verify bundle` with Bundler and make on PATH, the compiler
+recorded by ZRuby available, and the reference gems including Racc 1.8.1
 installed. Each run creates two temporary projects under .work and uses
 the same Steep checkout as a path dependency. It checks generation, skip,
 forced replacement, execution from another directory, and type checking
@@ -100,10 +101,19 @@ writer's cipher. Signing and network installs are untested.
 Both projects run `bundle install --local --no-cache`. ZRuby installs 13
 pure Ruby gems from checksum-verified archives. The harness compares
 their lib directories with CRuby's unpacked copies and checks that
-Steep loads the newly installed ast gem. Native dependencies, the
-patched parser and runtime libraries still use prepared adapters or
-local gem metadata. The launcher explicitly registers Thor's install
-and exec commands.
+Steep loads the newly installed ast gem. The launcher explicitly
+registers Thor's install and exec commands.
+
+The bundle stage also builds Racc 1.8.1 from its verified archive with
+ZRuby's mkmf. A [source patch](steep/patches/racc.patch) and a
+[Ruby adapter](steep/lib/racc_adapter.rb) handle reduction jumps and
+lexer breaks in Ruby, leaving the parsing loop in C. This avoids a
+crash observed with a direct C block callback on the pinned runtime.
+The test checks the exact loaded extension path and compares both
+parser entry points with CRuby, including error and early-exit cases.
+Other stages can still use Racc's Ruby fallback. RBS and Psych still
+use the lab's prebuilt extensions. The patched parser, FFI and runtime
+libraries use prepared adapters or local gem metadata.
 
 The stage compares locked gem names and checks each lockfile remains
 unchanged through the CLI runs. Builtin versions, lockfile metadata and

@@ -41,6 +41,7 @@ require "bundler/cli"
 require "bundler/friendly_errors"
 require "bundler/cli/exec"
 if ARGV.first == "install"
+  require_relative "racc_build"
   unless Bundler::CLI.commands.key?("install")
     Bundler::CLI.desc "install", "Install dependencies"
     Bundler::CLI.method_option :local, type: :boolean
@@ -54,6 +55,7 @@ end
 Bundler.definition.sources.all_sources.each(&:specs)
 Bundler.setup
 $LOAD_PATH.replace((original + $LOAD_PATH).uniq)
+require_relative "racc_adapter"
 # ZRuby does not invoke method_added when Thor defines the command.
 unless Bundler::CLI.commands.key?("exec")
   Bundler::CLI.desc "exec COMMAND", "Run the command in context of the bundle"

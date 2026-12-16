@@ -12,7 +12,7 @@ mkdir -p "$out/zruby/vendor/cache"
 prefix=${ZRUBY_PREFIX:-$work/zruby/zig-out}
 export ZRUBY_PREFIX="$out/runtime"
 mkdir "$ZRUBY_PREFIX"
-cp -a --reflink=auto "$prefix/bin" "$prefix/lib" "$ZRUBY_PREFIX/"
+cp -a --reflink=auto "$prefix/bin" "$prefix/lib" "$prefix/include" "$ZRUBY_PREFIX/"
 (cd "$ZRUBY_PREFIX/lib/zruby/4.1.0" && patch -s -p1 < "$lab/steep/patches/bundler.patch")
 (cd "$work/cache" && sha256sum --quiet -c "$lab/steep/deps/gems.sha256")
 ruby "$lab/steep/lib/bundle_index.rb" "$LAB_GEM_REPO" "$work/cache" "$lab/steep/deps/gems.sha256"
@@ -44,11 +44,12 @@ SH
   grep -q '^    steep (2.2.0)$' Gemfile.lock
   if [[ $engine == zruby ]]; then
     test -x "$LAB_GEM_REPO/bin/steep"
+    bash "$lab/steep/test/racc.sh" "$out"
     export PATH="$PWD/tools:$LAB_GEM_REPO/bin:$base_path"
     for archive in vendor/cache/*.gem; do
       name=$(basename "$archive" .gem)
       test ! -L "$LAB_GEM_REPO/gems/$name"
-      diff -qr "$work/gems/$name/lib" "$LAB_GEM_REPO/gems/$name/lib"
+      diff -qr -x cparse.so "$work/gems/$name/lib" "$LAB_GEM_REPO/gems/$name/lib"
     done
   fi
   awk '/^    [a-zA-Z0-9_-]+ \(/ { print $1 }' Gemfile.lock | sort >dependencies
