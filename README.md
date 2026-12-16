@@ -43,7 +43,7 @@ Run from the lab root. Start with the quick checks and add stages as needed.
 
 ```sh
 steep/verify
-steep/verify options commands files bundle cli
+steep/verify options expectations commands files bundle cli
 CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 ```
 
@@ -51,6 +51,7 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 | --- | --- |
 | quick | VM regressions, file operations, Psych, RBS, Unicode source locations, union types and CLI output |
 | options | Compare help, command and argument errors, and missing or invalid Steepfiles |
+| expectations | Save, replay and refresh YAML, check stale diagnostics and compare JSON from stdin on a Unicode path |
 | commands | Compare project, annotations, CSV stats, validate, GitHub diagnostics and a two-worker check |
 | bundle | Run bundle install --local, bundle exec, the generated bin/steep and upstream binstub tests |
 | daemon | Run upstream DaemonTest with the CRuby test driver and ZRuby CLI |
