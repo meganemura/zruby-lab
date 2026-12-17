@@ -86,6 +86,7 @@ For individual checks use the commands in `steep/bin/`.
 steep/bin/compare check -e '1 + "s"'
 steep/bin/smoke and
 steep/bin/core master
+steep/verify annotated core:lsp_formatter
 REFERENCE=1 steep/bin/unit type_factory
 steep/bin/unit type_factory
 REFERENCE=1 steep/verify cli
@@ -252,9 +253,11 @@ The runner checks these exit codes, then repeats both projects with
 copies. The two replays must return 0 on both engines. The original
 comparison still includes every identifier and the original exit codes.
 
-Across targeted runs, the 54 full suites and selected MasterTest cases yielded 1,210 tests and 5,422
+Across targeted runs, the 55 full suites and selected MasterTest cases yielded 1,213 tests and 5,427
 assertions per engine, with no failures or errors. Both skipped one
-validation case for changed RBS alias resolution. The separate `expectations`
+validation case for changed RBS alias resolution. The runner checks the
+identity of that skip and rejects additional skips on either engine.
+The separate `expectations`
 stage checks [deprecated type names](steep/test/aliases.rbs) with RBS 4.3.0.
 Class and module alias references report the original names while their
 ranges cover the aliases in the source. The type alias keeps its own name.

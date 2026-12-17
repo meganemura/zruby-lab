@@ -491,9 +491,16 @@ the CLI contracts. Unit and self-check entry points verify that the
 generated files are loaded, except for the CLI entry point in tests
 that do not require it.
 
-On Steep 212eb6f the annotated core run matched CRuby for 1,210 tests
-and 5,422 assertions across 54 full suites and [27 MasterTest cases](../test/core-master).
-Both skipped the same validation test for changed RBS alias resolution.
+On Steep 212eb6f the annotated core run matched CRuby for 1,213 tests
+and 5,427 assertions across 55 full suites and [27 MasterTest cases](../test/core-master).
+The `lsp_formatter` suite exercises the diagnostic formatter used by
+`steep check`, including severity and related source locations with and
+without a base directory. It runs without starting a language server.
+
+Both engines skipped `ValidationTest#test_validate__deprecated__type_name`
+for changed RBS alias resolution. The runner expects precisely this skip
+when running the validation suite and none elsewhere. A shared unexpected
+skip fails even if the two engines agree on all individual results.
 The annotated CLI and CRuby both completed the full self-check with no
 type errors and matching normalized diagnostics and logs.
 

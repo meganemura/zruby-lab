@@ -29,6 +29,16 @@ batch() {
     LC_ALL=C sort "$log.cases" >"$log.sorted" || failed=1
     [[ $(wc -l <"$log.sorted") == "$(cut -d " " -f1 "$log.summary")" ]] || failed=1
   done
+  # Engine parity alone would allow the same unexpected skip on both.
+  local skipped="$results/$name.skipped"
+  awk -F '\t' '$3 == "S" {print $1 "#" $2}' "$results/$name.cruby.sorted" >"$skipped" || failed=1
+  if [[ " $* " == *" validation "* ]]; then
+    diff -u <(echo 'ValidationTest#test_validate__deprecated__type_name') "$skipped" || failed=1
+  elif [[ -s $skipped ]]; then
+    echo "Unexpected skips in $name" >&2
+    cat "$skipped" >&2
+    failed=1
+  fi
   if [[ $name == master ]]; then
     # A renamed or missing upstream test would otherwise vanish on both engines.
     cut -f2 "$results/master.cruby.sorted" >"$results/master.actual"
