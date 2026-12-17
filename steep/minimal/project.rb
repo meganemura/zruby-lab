@@ -5,6 +5,14 @@ module ProjectChecks
     target, tasks = project.targets
     raise unless target.name == :app && tasks.name == :tasks
     raise unless target.target_options.nil? && tasks.target_options.libraries == ["pathname"]
+    # The CLI and upstream Steepfile tests pass both path representations.
+    ["lib/sub/good.rb", Pathname("lib/sub/good.rb")].each do |path|
+      raise unless target.possible_source_file?(path).name == :sub
+      raise if target.possible_inline_source_file?(path)
+    end
+    ["sig/sub/good.rbs", Pathname("sig/sub/good.rbs")].each do |path|
+      raise unless target.possible_signature_file?(path).name == :sub
+    end
     loader = Steep::Services::FileLoader.new(base_dir: project.base_dir)
     paths = loader.each_path_in_target(target).to_a.sort
     puts [target.name, paths.map(&:to_s), target.code_diagnostics_config.size].inspect

@@ -53,6 +53,14 @@ for n in "${stages[@]}"; do
       "${cmd[@]}" steep/minimal/bench.rb "$dir/files" >"$dir/$engine.times"
     fi
   done
+  if ((n >= 22)); then
+    if "${typed_cmd[@]}" steep/minimal/exercise.rb "$dir/files" reject-path \
+        >"$dir/reject-path.out" 2>"$dir/reject-path.err" ||
+        ! grep -Fq 'expected Pathname | String, got Integer (TypeError)' "$dir/reject-path.err"; then
+      echo "Expected an enforced path contract at stage $n" >&2
+      exit 1
+    fi
+  fi
   if ((n >= 2)); then
     if "${typed_cmd[@]}" steep/minimal/exercise.rb "$dir/files" reject \
         >"$dir/reject.out" 2>"$dir/reject.err" ||

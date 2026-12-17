@@ -3,14 +3,24 @@ require_relative "subtyping_signatures"
 require_relative "printer_signatures"
 
 module SignatureRefinements
+  PATH_CHECKS = %w[project/target project/group].freeze
   FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby] +
-           SubtypingSignatures::EQUALITY + PrinterSignatures::FILES).freeze
+           SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS).freeze
 
   def self.read(path, signature)
     return File.read(File.join(__dir__, "sig/source_index.rbs")) if path == "steep/index/source_index"
 
     content = File.read(signature)
-    if PrinterSignatures::FILES.include?(path.delete_prefix("steep/"))
+    name = path.delete_prefix("steep/")
+    if PATH_CHECKS.include?(name)
+      # Group delegates to Pattern#=~, which converts strings to Pathname.
+      %w[source signature inline_source].each do |kind|
+        method = "def possible_#{kind}_file?:"
+        changed = content.sub!("#{method} (Pathname path)", "#{method} (Pathname | String path)")
+        raise "Missing #{method} in #{path}" unless changed
+      end
+      content
+    elsif PrinterSignatures::FILES.include?(name)
       PrinterSignatures.refine(content)
     else
       SubtypingSignatures.refine(path, content)

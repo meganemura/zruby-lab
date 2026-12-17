@@ -349,10 +349,11 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 
 Each engine checks a [disposable project](check_signatures.rb) with the
 locked collection. The [shared signature loader](signature_refinements.rb)
-selects SourceIndex, four subtyping refinements, 26 equality refinements
-and four diagnostic printer files. The focused check covers 35 upstream
-implementations plus the [equality](equality_probe.rb), [Expand](expand_probe.rb)
-and [printer](printer_probe.rb) callers, their 38 signatures and a
+selects SourceIndex, four subtyping refinements, 26 equality refinements,
+four diagnostic printer files and the Target and Group path checks.
+The focused check covers 37 upstream implementations plus the
+[equality](equality_probe.rb), [Expand](expand_probe.rb)
+and [printer](printer_probe.rb) callers, their 40 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -479,9 +480,16 @@ Run `steep/verify annotated core:subtyping_stats` to check one suite.
 Multiple `core:SUITE` arguments share the same generated unit tree.
 Suite names come from [core-suites](../test/core-suites).
 
+At stage 22 and above, Target and Group share the same path checks across
+CLI and unit runs. Source, inline source and signature selection accept
+both String and Pathname, matching the inputs of Pattern#=~. Pattern
+converts strings before calling its narrower match and ignore methods.
+The minimal tests check both representations and run an invalid integer
+in a separate ZRuby process to verify the path contract.
+
 Core tests use a separate copy under `26/unit`. Several upstream tests
 pass partial objects that violate production signatures. The generator
-in [unit.rb](unit.rb) adjusts only annotation comments in 16 of the 130 files in this copy.
+in [unit.rb](unit.rb) adjusts only annotation comments in 14 of the 130 files in this copy.
 Examples include missing worker streams and progress reporters,
 StringIO output, a nil typing context, symbol keys for AST nodes,
 and a missing node when consuming parameters from `foo()`. A missing annotation
@@ -492,7 +500,9 @@ generated files are loaded, except for the CLI entry point in tests
 that do not require it.
 
 On Steep 212eb6f the annotated core run matched CRuby for 1,213 tests
-and 5,427 assertions across 55 full suites and [27 MasterTest cases](../test/core-master).
+and 5,427 assertions across 54 full suites and [27 MasterTest cases](../test/core-master).
+The pinned `project_test.rb` has no test methods and is excluded from
+the suite count. Run `core:steepfile` and `core:pattern` for path selection.
 The `lsp_formatter` suite exercises the diagnostic formatter used by
 `steep check`, including severity and related source locations with and
 without a base directory. It runs without starting a language server.

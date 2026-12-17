@@ -253,7 +253,7 @@ The runner checks these exit codes, then repeats both projects with
 copies. The two replays must return 0 on both engines. The original
 comparison still includes every identifier and the original exit codes.
 
-Across targeted runs, the 55 full suites and selected MasterTest cases yielded 1,213 tests and 5,427
+Across targeted runs, the 54 full suites and selected MasterTest cases yielded 1,213 tests and 5,427
 assertions per engine, with no failures or errors. Both skipped one
 validation case for changed RBS alias resolution. The runner checks the
 identity of that skip and rejects additional skips on either engine.

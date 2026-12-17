@@ -29,6 +29,10 @@ if files.include?("steep/ast/types/logic")
 end
 # Negative control in a separate process. A fatal contract error is not
 # rescuable, so it must never be part of the parity run.
+if ARGV[1] == "reject-path"
+  Steep::Project::Target.allocate.possible_source_file?(1)
+  abort "expected path contract was not enforced"
+end
 if ARGV[1] == "reject"
   t::Union.new(types: 1)
   abort "expected Array contract was not enforced"

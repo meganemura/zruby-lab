@@ -50,9 +50,6 @@ adjust(dest, "server/worker_process", {
   "::LanguageServer::Protocol::Transport::Io::Writer" => "::LanguageServer::Protocol::Transport::Io::Writer?",
   "Thread & _ProcessWaitThread" => "(Thread & _ProcessWaitThread)?"
 })
-%w[target group pattern].each do |name|
-  adjust(dest, "project/#{name}", {"(Pathname path)" => "(Pathname | String path)"})
-end
 %w[subtyping/stats drivers/diagnostic_printer drivers/diagnostic_printer/base_formatter drivers/init].each do |name|
   adjust(dest, name, {/\bIO\b/ => "(IO | StringIO)"})
 end
