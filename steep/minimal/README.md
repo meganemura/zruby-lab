@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 7 lines in 1 file, down from 274
+`untyped`. On 212eb6f this gives 5 lines in 1 file, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -520,6 +520,13 @@ the percentage. All three allow a message. The worker probe checks the
 full sequence, including retaining 60 percent when the next percentage is
 nil and resetting to zero when zero is supplied explicitly.
 
+The startup record models the three optional capability flags that
+Master reads. The reader returns nil before assignment. The worker probe
+checks the empty CLI defaults and enables progress, file watching and
+related diagnostic information one at a time. It checks the watcher flag,
+queued progress and diagnostic contents without starting an editor or
+modifying the original diagnostic.
+
 The [master refinements](master_signatures.rb) use the same transport
 classes for construction and the reader and writer attributes. Worker and
 command socket messages use decoded JSON values. The shared job and
@@ -607,10 +614,11 @@ passes an integer to the session writer. It also calls `keys` without
 checking whether the reader reached end of input and enqueues an integer
 in a worker specialized for strings. A response with a symbol ID must
 also fail the string or integer ID check. The progress probe changes the
-percentage from an integer to a string.
+percentage from an integer to a string. The wire probe also supplies a
+string for the Boolean `workDoneProgress` flag.
 The fingerprint probe calls `upcase` on the size of a fingerprint.
 Both engines must report four missing-method errors on String, one each
-on Integer, Parser::AST::Node and the nullable reply, and nine argument
+on Integer, Parser::AST::Node and the nullable reply, and ten argument
 errors, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.

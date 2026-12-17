@@ -35,6 +35,7 @@ end
   end
   probe.sub!("character: 6", %q{character: "six"}) if name == "change" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
   if name == "wire" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+    probe.sub!("workDoneProgress: true", 'workDoneProgress: "yes"')
     probe.sub!("percentage: 60", 'percentage: "60"')
     probe.sub!('id: "worker"', 'id: :worker')
     probe.sub!('worker.queue << "work"', "worker.queue << 42")

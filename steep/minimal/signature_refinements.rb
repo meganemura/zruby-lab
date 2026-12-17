@@ -171,6 +171,7 @@ module SignatureRefinements
       message = "Hash[Symbol, top]"
       decoded = "::Steep::Server::WorkerProcess::decoded"
       content.sub("untyped diagnostic, severity_level:", "#{PrinterSignatures::DIAGNOSTIC} diagnostic, severity_level:")
+             .sub("DEFAULT_CLI_LSP_INITIALIZE_PARAMS: Hash[Symbol, untyped]", "DEFAULT_CLI_LSP_INITIALIZE_PARAMS: ::Steep::Server::Master::startup_options")
              .sub("unknown_responses: unknown_message_action) -> untyped", "unknown_responses: unknown_message_action) -> #{message}?")
              .sub("?{ (untyped message) -> void } -> untyped", "?{ (#{message} message) -> void } -> #{message}?")
              .sub("{ (untyped) -> bool } -> untyped", "{ (#{decoded}) -> bool } -> #{decoded}")

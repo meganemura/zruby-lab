@@ -2,6 +2,16 @@ module MasterSignatures
   INBOUND = "Hash[Symbol, WorkerProcess::decoded]"
   OUTBOUND = "Hash[Symbol, top]"
 
+  STARTUP = <<~RBS
+    type startup_options = {
+      ?capabilities: {
+        ?window: { ?workDoneProgress: bool },
+        ?workspace: { ?didChangeWatchedFiles: { ?dynamicRegistration: bool } },
+        ?textDocument: { ?publishDiagnostics: { ?relatedInformation: bool } }
+      }
+    }
+  RBS
+
   # ReceiveMessageJob carries client and worker traffic. Narrow the payload
   # only after checking the source or the response envelope.
   def self.annotate(source)
@@ -20,7 +30,10 @@ module MasterSignatures
     transport = "LanguageServer::Protocol::Transport::Io"
     params = "CustomMethods::TypeCheck__File::params?"
     response = "{ id: String | Integer, ?result: WorkerProcess::decoded, ?error: WorkerProcess::decoded }"
-    content.sub("Array[LSPDiagnostic::json]", DatabaseSignatures::DIAGNOSTICS)
+    content.sub("    class Master\n") { |line| line + STARTUP.lines.map { |type| "      #{type}" }.join }
+           .sub("attr_reader initialize_params: Hash[Symbol, untyped]?", "attr_reader initialize_params: startup_options?")
+           .sub("def assign_initialize_params: (untyped)", "def assign_initialize_params: (startup_options)")
+           .sub("Array[LSPDiagnostic::json]", DatabaseSignatures::DIAGNOSTICS)
            .sub("reader: untyped, writer: untyped", "reader: #{transport}::Reader, writer: #{transport}::Writer")
            .sub("type lsp_request = { id: String, method: String, params: untyped }",
                 "type lsp_request = { id: String, method: String, params: #{params} }")

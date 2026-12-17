@@ -4,6 +4,11 @@ module WireProbe
     reply&.keys
   end
 
+  def self.configure(master)
+    master.assign_initialize_params(Steep::Drivers::Utils::DriverHelper::DEFAULT_CLI_LSP_INITIALIZE_PARAMS)
+    master.assign_initialize_params({ capabilities: { window: { workDoneProgress: true } } })
+  end
+
   def self.receive(handler)
     handler.process_response({ id: "worker", result: false })
   end

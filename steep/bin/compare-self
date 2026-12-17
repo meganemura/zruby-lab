@@ -26,12 +26,12 @@ for engine in cruby zruby; do
         [[ $(grep -Ec '^lib/printer_probe.rb:.*Cannot pass a value of type' "$out/$engine.out") != 2 ]] ||
         ! grep -Eq '^lib/location_probe.rb:.*Cannot pass a value of type `::Symbol` as an argument of type `bot`' "$out/$engine.out" ||
         ! grep -Eq '^lib/change_probe.rb:.*Cannot pass a value of type' "$out/$engine.out" ||
-        [[ $(grep -Ec '^lib/wire_probe.rb:.*Cannot pass a value of type' "$out/$engine.out") != 5 ]] ||
+        [[ $(grep -Ec '^lib/wire_probe.rb:.*Cannot pass a value of type' "$out/$engine.out") != 6 ]] ||
         ! grep -Eq '^lib/fingerprint_probe.rb:.*Type `::Integer` does not have method `upcase`' "$out/$engine.out" ||
         ! grep -Eq '^lib/source_probe.rb:.*Type `::String` does not have method `even\?`' "$out/$engine.out" ||
         ! grep -Eq '^lib/wire_probe.rb:.*does not have method `keys`' "$out/$engine.out" ||
-        ! grep -Fxq 'Detected 16 problems from 8 files' "$out/$engine.out"; then
-      echo "Expected four String errors, one node error, one Integer error, one nullable response error and nine invalid arguments. See $out/$engine.out" >&2
+        ! grep -Fxq 'Detected 17 problems from 8 files' "$out/$engine.out"; then
+      echo "Expected four String errors, one node error, one Integer error, one nullable response error and ten invalid arguments. See $out/$engine.out" >&2
       exit 1
     fi
   elif (( $# == 0 )); then
