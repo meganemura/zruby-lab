@@ -3,8 +3,10 @@ require_relative "subtyping_signatures"
 require_relative "printer_signatures"
 
 module SignatureRefinements
+  OUTPUTS = %w[subtyping/stats drivers/init drivers/diagnostic_printer
+               drivers/diagnostic_printer/base_formatter].freeze
   PATH_CHECKS = %w[project/target project/group].freeze
-  FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby] +
+  FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby drivers/init] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS).freeze
 
   def self.read(path, signature)
@@ -12,6 +14,7 @@ module SignatureRefinements
 
     content = File.read(signature)
     name = path.delete_prefix("steep/")
+    content = content.gsub(/\bIO\b/, "(IO | ::StringIO)") if OUTPUTS.include?(name)
     if PATH_CHECKS.include?(name)
       # Group delegates to Pattern#=~, which converts strings to Pathname.
       %w[source signature inline_source].each do |kind|

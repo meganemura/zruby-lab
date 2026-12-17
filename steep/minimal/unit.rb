@@ -50,9 +50,6 @@ adjust(dest, "server/worker_process", {
   "::LanguageServer::Protocol::Transport::Io::Writer" => "::LanguageServer::Protocol::Transport::Io::Writer?",
   "Thread & _ProcessWaitThread" => "(Thread & _ProcessWaitThread)?"
 })
-%w[subtyping/stats drivers/diagnostic_printer drivers/diagnostic_printer/base_formatter drivers/init].each do |name|
-  adjust(dest, name, {/\bIO\b/ => "(IO | StringIO)"})
-end
 adjust(dest, "server/type_check_controller", {/WorkDoneProgress(?!\?)/ => "WorkDoneProgress?"})
 adjust(dest, "project/target", {
   "#: Pattern\n" => "#: Pattern?\n",

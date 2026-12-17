@@ -247,6 +247,18 @@ interface. Master#start_type_check accepts two keyword combinations.
 The generated signature retains the common required keyword and makes
 the others optional, losing the constraint on which groups go together.
 
+Four files share output contracts across the CLI and unit trees.
+DiagnosticPrinter, BaseFormatter, Init and Stats accept IO and StringIO.
+The static RBS uses a union. On ZRuby 8e0a0dc, a check with two named
+class operands can be dropped, so the generator emits separate inline
+method overloads for the two streams. Init has four overloads for the
+independent stdout and stderr choices. Reader annotations retain the
+union. The runtime check is at method entry.
+
+The [output probe](output_contract.rb) exercises all four combinations,
+constructs a printer with a StringIO and requires an integer output to
+fail in DiagnosticPrinter#initialize.
+
 Before checking files, the [index probe](index_contract.rb) merges two
 structurally equal constant references and checks that both nodes survive.
 An Integer passed as a definition must then fail the parser node contract.
@@ -350,10 +362,10 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 Each engine checks a [disposable project](check_signatures.rb) with the
 locked collection. The [shared signature loader](signature_refinements.rb)
 selects SourceIndex, four subtyping refinements, 26 equality refinements,
-four diagnostic printer files and the Target and Group path checks.
-The focused check covers 37 upstream implementations plus the
+four diagnostic printer files, Init and the Target and Group path checks.
+The focused check covers 38 upstream implementations plus the
 [equality](equality_probe.rb), [Expand](expand_probe.rb)
-and [printer](printer_probe.rb) callers, their 40 signatures and a
+and [printer](printer_probe.rb) callers, their 41 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -489,9 +501,9 @@ in a separate ZRuby process to verify the path contract.
 
 Core tests use a separate copy under `26/unit`. Several upstream tests
 pass partial objects that violate production signatures. The generator
-in [unit.rb](unit.rb) adjusts only annotation comments in 14 of the 130 files in this copy.
+in [unit.rb](unit.rb) adjusts only annotation comments in 10 of the 130 files in this copy.
 Examples include missing worker streams and progress reporters,
-StringIO output, a nil typing context, symbol keys for AST nodes,
+StringIO logging, a nil typing context, symbol keys for AST nodes,
 and a missing node when consuming parameters from `foo()`. A missing annotation
 stops generation. Passing this stage establishes test parity with
 those allowances. It does not establish that every test double meets

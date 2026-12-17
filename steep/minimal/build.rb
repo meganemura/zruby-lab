@@ -199,6 +199,20 @@ def annotate(path, src, sig)
   end
   signatures = {}
   collect(decls, [], signatures, imports)
+  if SignatureRefinements::OUTPUTS.include?(path.delete_prefix("steep/"))
+    # ZRuby can check only one named class per union. Keep the static
+    # union for readers and expand each output parameter independently.
+    method = path == "steep/subtyping/stats" ? :report_text : :initialize
+    scope = signatures.keys.find { |key| key.last == method && key[1] == :instance }
+    types = signatures.fetch(scope)
+    count = path == "steep/drivers/init" ? 2 : 1
+    count.times do
+      types.replace(types.flat_map do |type|
+        raise "Missing output union in #{path}" unless type.include?("IO | ::StringIO")
+        ["IO", "::StringIO"].map { |output| type.sub("IO | ::StringIO", output) }
+      end)
+    end
+  end
   if path == "steep"
     # The RBS accessor is implemented as two explicit singleton methods.
     signatures[[%w[Steep], :singleton, :log_output]] = ["() -> (IO | String)"]
