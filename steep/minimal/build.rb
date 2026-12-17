@@ -189,7 +189,7 @@ end
 
 def annotate(path, src, sig)
   return [src, 0] if path == "steep/version"
-  src = PrinterSignatures.annotate(path, src)
+  src = SignatureRefinements.source(path, src)
   content = SignatureRefinements.read(path, sig)
   # The isolated UseMap has no declarations for wildcard expansion.
   if path == "steep/drivers/utils/driver_helper"

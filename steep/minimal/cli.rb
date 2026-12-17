@@ -41,6 +41,32 @@ commands = {
   zruby: [runner],
   typed: [runner]
 }
+# Exercise successful resolution, a missing @implements target and recovery.
+script = "#{__dir__}/resolution_probe.rb"
+expected_trace = <<~TRACE
+  name Example => ::Example
+  method answer => Steep::AST::Types::Name::Instance
+  []
+  name MissingEntry => nil
+  method answer => Steep::AST::Types::Name::Instance
+  [Steep::Diagnostic::Ruby::MethodDefinitionInUndeclaredModule]
+  name Example => ::Example
+  method answer => Steep::AST::Types::Name::Instance
+  [Steep::Diagnostic::Ruby::MethodBodyTypeMismatch]
+TRACE
+logs = commands.map do |engine, cmd|
+  env = {"LAB_TYPED_DIR" => engine == :typed ? typed.fetch("LAB_TYPED_DIR") : nil, "LAB_SCRIPT" => script}
+  args = engine == :cruby ? [*cmd[0...-1], script] : cmd
+  out, err, status = Open3.capture3(env, *args, chdir: "#{lab}/steep/test/fixture")
+  unless status.success? && out == expected_trace && err.lines.size == 1 &&
+         err.include?("Unknown class name given to @implements: MissingEntry")
+    abort "#{engine} resolution failed: #{status} #{out} #{err}"
+  end
+  err.sub(/\A[0-9:. -]+: ERROR: /, "ERROR: ")
+end
+raise "Resolution logs differ" unless logs.uniq.size == 1
+puts "Method receiver and name resolution matched"
+
 subset = File.read("#{dir}/typed.out")
 [
   ["code", 1, 1, "lib/formatter.rb"],

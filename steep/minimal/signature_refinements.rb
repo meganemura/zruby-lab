@@ -29,6 +29,11 @@ module SignatureRefinements
     end
   end
 
+  def self.source(path, ruby)
+    return ConstructionSignatures.adapt(ruby) if path == "steep/type_construction"
+    PrinterSignatures.annotate(path, ruby)
+  end
+
   def self.read(path, signature)
     return File.read(File.join(__dir__, "sig/source_index.rbs")) if path == "steep/index/source_index"
 

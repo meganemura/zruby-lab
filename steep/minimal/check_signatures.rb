@@ -1,4 +1,4 @@
-# Check the lab's replacement signatures against the original implementations
+# Check the lab's replacement signatures against disposable source copies
 # without overwriting any files in the pinned Steep checkout.
 require "fileutils"
 require_relative "signature_refinements"
@@ -16,7 +16,7 @@ SignatureRefinements::FILES.each do |path|
   sig = "sig/#{path}.rbs"
   FileUtils.mkdir_p(File.dirname(File.join(dest, source)))
   ruby = File.read(File.join(upstream, source))
-  File.write(File.join(dest, source), PrinterSignatures.annotate(path, ruby))
+  File.write(File.join(dest, source), SignatureRefinements.source(path, ruby))
   signature = File.join(dest, sig)
   File.write(signature, SignatureRefinements.read(path, signature))
   files.push(source, sig)

@@ -186,7 +186,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 83 lines in 27 files, down from 274
+`untyped`. On 212eb6f this gives 81 lines in 26 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -222,11 +222,20 @@ integer in place of a parser node. ClassModuleMismatch can receive an
 unresolved name. MethodReturnTypeAnnotationMismatch re-reads an optional
 annotation in a block, so its annotation field also allows nil.
 
-Two TypeConstruction annotations still contain `untyped`. The caller of
-`with_method_constr` uses safe navigation for the receiver type, while
-the resulting context requires a type. The resolver behind `absolute_name`
-may return nil, but its caller passes the result to predicates declared
-to require a type name. The overlay leaves both boundaries open.
+TypeConstruction has no remaining standalone annotations containing
+`untyped`. The generated annotated tree and focused project share two
+one-line Ruby edits. The upstream checkout and plain tree stay unchanged.
+`with_method_constr` reads `module_context.instance_type` directly because
+Context requires a module context. `absolute_name` returns `RBS::TypeName?`.
+If resolution fails, the caller skips the two name predicates and takes
+the existing logging branch.
+
+The [resolution probe](resolution_probe.rb) runs three edits in one service
+on upstream CRuby, ordinary ZRuby and annotated ZRuby. It resolves Example,
+requests a missing implementation target, then restores Example with a
+bad return value. It checks the resolved name, method receiver type,
+diagnostic classes and the missing-name log after removing its timestamp.
+This exercises the service directly, before CLI severity filtering.
 
 The [statistics report](sig/stats_report.rbs) describes cache counters,
 optional memory usage and ranked arrays. Rounded timings use the
@@ -386,8 +395,8 @@ handles the lazy parser require and takes precedence over the startup copy.
 A probe checks generated file coverage and lazy Ruby33 loading before
 the selected stages run.
 
-To type-check the alternative RBS declarations against their original
-Ruby implementations, run
+To type-check the alternative RBS declarations against disposable copies
+of the Ruby implementations, run
 
 ```sh
 LAB_CHECK_SIGNATURES=1 steep/verify annotated compare-self
