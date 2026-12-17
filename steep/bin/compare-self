@@ -27,8 +27,9 @@ for engine in cruby zruby; do
         ! grep -Eq '^lib/location_probe.rb:.*Cannot pass a value of type `::Symbol` as an argument of type `bot`' "$out/$engine.out" ||
         ! grep -Eq '^lib/change_probe.rb:.*Cannot pass a value of type' "$out/$engine.out" ||
         ! grep -Eq '^lib/wire_probe.rb:.*Cannot pass a value of type' "$out/$engine.out" ||
-        ! grep -Fxq 'Detected 8 problems from 6 files' "$out/$engine.out"; then
-      echo "Expected three String errors, one node error and four invalid arguments. See $out/$engine.out" >&2
+        ! grep -Eq '^lib/fingerprint_probe.rb:.*Type `::Integer` does not have method `upcase`' "$out/$engine.out" ||
+        ! grep -Fxq 'Detected 9 problems from 7 files' "$out/$engine.out"; then
+      echo "Expected three String errors, one node error, one Integer error and four invalid arguments. See $out/$engine.out" >&2
       exit 1
     fi
   elif (( $# == 0 )); then

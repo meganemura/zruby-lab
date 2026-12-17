@@ -49,11 +49,13 @@ run_probe = lambda do |engine, script, **options|
   Open3.capture3(env, *args, **options)
 end
 
-commands.each_key do |engine|
-  out, err, status = run_probe.call(engine, "database_probe.rb")
-  abort "#{engine} database failed: #{status} #{out} #{err}" unless status.success? && out.empty? && err.empty?
+%w[database_probe.rb fingerprint_probe.rb].each do |script|
+  commands.each_key do |engine|
+    out, err, status = run_probe.call(engine, script)
+    abort "#{engine} #{script} failed: #{status} #{out} #{err}" unless status.success? && out.empty? && err.empty?
+  end
+  puts "#{script} matched"
 end
-puts "Worker results and database updates matched"
 
 # Removed diagnostic names warn on each lookup and reuse the same class.
 warnings = commands.keys.map do |engine|

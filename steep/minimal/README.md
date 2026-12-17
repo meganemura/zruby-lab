@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 54 lines in 17 files, down from 274
+`untyped`. On 212eb6f this gives 49 lines in 16 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -439,14 +439,25 @@ selects SourceIndex, four subtyping refinements, 26 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
-TypeConstruction, Typing, TypeCheckDatabase and CustomMethods bring
-the focused check to 58 upstream
+TypeConstruction, Typing, TypeCheckDatabase, CustomMethods and SignatureChangeDetector
+bring the focused check to 59 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
 [printer](printer_probe.rb), [location](location_probe.rb),
-[change](change_probe.rb) and [wire](wire_probe.rb) callers, their 65 signatures and a
+[change](change_probe.rb), [wire](wire_probe.rb) and
+[fingerprint](fingerprint_probe.rb) callers, their 67 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
+
+The [fingerprint signatures](fingerprint_signatures.rb) describe RBS directives,
+declarations and nested annotations, plus inline declaration tuples. RBS
+4.3.0 gives the inline parser's fingerprint an `untyped` return type, so
+the static check cannot verify its shape. Inline member fields remain
+opaque (`top`). The runtime probe checks that a syntax error preserves the
+previous RBS fingerprint and restoring the same signature causes no update.
+Changing a nested annotation triggers an update. Ordinary RBS documentation
+does not. For inline RBS, adding a comment above a method signature or
+changing its return type triggers an update. Editing only the body does not.
 
 The [printer signatures](printer_signatures.rb) specify a range with line
 and character coordinates, integer severity, message text and an optional
@@ -480,8 +491,9 @@ It also replaces the printer probe's URI with an integer and attempts to
 add a required child in the location probe. It changes one edit column
 from an integer to a string. The wire probe passes a symbolic role where
 the packed code must be an integer and calls `even?` on the request ID.
-Both engines must report three missing-method errors on String, one on
-Parser::AST::Node and four argument errors, then exit with status 1.
+The fingerprint probe calls `upcase` on the size of a fingerprint.
+Both engines must report three missing-method errors on String, one each
+on Integer and Parser::AST::Node and four argument errors, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.
 

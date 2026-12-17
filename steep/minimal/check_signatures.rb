@@ -21,7 +21,7 @@ SignatureRefinements::FILES.each do |path|
   File.write(signature, SignatureRefinements.read(path, signature))
   files.push(source, sig)
 end
-%w[equality printer expand keyword location change wire].each do |name|
+%w[equality printer expand keyword location change wire fingerprint].each do |name|
   source = "#{name}_probe.rb"
   sig = name == "equality" ? "sig/equality.rbs" : "sig/#{name}_probe.rbs"
   probe = File.read(File.join(__dir__, source))
@@ -36,6 +36,9 @@ end
     probe.sub!("[:id].upcase", "[:id].even?")
   end
   probe.sub!("pair[0].type", "pair[0].even?") if name == "keyword" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+  if name == "fingerprint" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+    probe.sub!("raise unless key.first", "key.size.upcase\n    raise unless key.first")
+  end
   File.write(File.join(dest, "lib", source), probe)
   FileUtils.cp(File.join(__dir__, sig), File.join(dest, "sig"))
   files.push("lib/#{source}", sig)

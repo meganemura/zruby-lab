@@ -1,0 +1,3 @@
+module FingerprintProbe
+  def self.run: () -> void
+end
