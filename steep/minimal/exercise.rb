@@ -119,6 +119,8 @@ if defined?(Steep::Subtyping::Relation)
 end
 
 if defined?(Steep::Subtyping::Result)
+  require_relative "expand_probe"
+  raise unless ExpandProbe.new.run.success?
   result = Steep::Subtyping::Result
   success = result::Success.new(relation)
   error = result::Failure::UnknownPairError.new(relation: relation.flip)

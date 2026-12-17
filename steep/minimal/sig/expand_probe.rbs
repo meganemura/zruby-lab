@@ -1,0 +1,4 @@
+class ExpandProbe
+  include Steep::Subtyping::Result::Helper
+  def run: () -> Steep::Subtyping::Result::Expand
+end

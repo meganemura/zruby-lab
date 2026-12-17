@@ -6,7 +6,7 @@ cd "$work/steep"
 if [[ ${LAB_SIGNATURES_READY:-0} != 1 ]]; then
   source "$lab/steep/lib/signatures.sh"
 fi
-if [[ ${LAB_CHECK_SIGNATURES:-0} == 1 ]]; then
+if [[ ${LAB_CHECK_SIGNATURES:-0} == 1 || ${LAB_CHECK_SIGNATURES:-0} == negative ]]; then
   project=$(mktemp -d "$work/signatures.XXXXXXXX")
   ruby "$lab/steep/minimal/check_signatures.rb" "$work/steep" "$project"
   cd "$project"

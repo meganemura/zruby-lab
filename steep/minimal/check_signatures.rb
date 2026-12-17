@@ -23,4 +23,9 @@ files = []
   end
   files.push(source, sig)
 end
+probe = File.read(File.join(__dir__, "expand_probe.rb"))
+probe.gsub!(".upcase", ".even?") if ENV["LAB_CHECK_SIGNATURES"] == "negative"
+File.write(File.join(dest, "lib/expand_probe.rb"), probe)
+FileUtils.cp(File.join(__dir__, "sig/expand_probe.rbs"), File.join(dest, "sig"))
+files.push("lib/expand_probe.rb", "sig/expand_probe.rbs")
 File.open(File.join(dest, "check-files"), "w") { |f| f.puts(files) }

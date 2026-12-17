@@ -14,10 +14,11 @@ module SubtypingSignatures
     when "steep/subtyping/result"
       # Skip always raises. The four named failures receive method symbols.
       # UnsatisfiedConstraints delegates its readers to the rescued exception.
-      # All Expand callers ignore the yielded relation. Match the constructor's block.
+      # Infer the entire relation as R. The intersection also gives Base
+      # its required bound without widening the value yielded to the block.
       replacements = {
-        "def Expand: [T < Object] (Relation[T] relation) { (Relation[T]) -> t }" =>
-          "def Expand: (#{relation} relation) { (#{relation}) -> t }",
+        "def initialize: (#{relation} relation) { (#{relation}) -> t }" =>
+          "def initialize: [R] (R & #{relation} relation) { (R) -> t }",
         "(?untyped path) -> untyped" => "(?Array[t] path) -> bot",
         "name: untyped" => "name: Symbol",
         "relation: untyped" => "relation: #{relation}",

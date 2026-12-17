@@ -189,9 +189,11 @@ containing `untyped`. General results and diagnostics use the existing
 covariant bound `Relation::_Subject`. Statistics track AST type relations.
 The four named failures accept symbols, and unsatisfied constraints use
 the exception's declared readers. A skipped branch always raises when
-asked for a failure path. The Expand helper and constructor share a block
-signature accepting the common subject bound. This loses the helper's
-original per-call subject type, which the pinned callers never inspect.
+asked for a failure path. The Expand helper keeps its upstream generic
+signature. The constructor infers the whole relation as `R` and intersects
+the argument with the relation type required by the base class. Both paths
+yield the original relation, so a block receiving `Relation[String]` can
+call `upcase` on either side.
 
 Starting at stage 19, the generator uses a local
 [SourceIndex signature](sig/source_index.rbs) for the upstream implementation.
@@ -296,11 +298,16 @@ Ruby implementations, run
 
 ```sh
 LAB_CHECK_SIGNATURES=1 steep/verify annotated compare-self
+LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 ```
 
 This uses a [disposable project](check_signatures.rb) per engine with the
 locked collection, SourceIndex and the four files with subtyping refinements.
-It checks those five implementations and five signatures at error severity.
+It checks those five implementations, an [Expand caller](expand_probe.rb)
+and all six corresponding signatures at error severity. The minimal runtime
+test also checks object identity and the resulting uppercase strings.
+The negative run replaces both `upcase` calls with `even?` in the disposable
+copy and requires two missing-method errors on String and exit status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.
 
