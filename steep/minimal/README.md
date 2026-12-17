@@ -186,7 +186,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 129 lines in 34 files, down from 274
+`untyped`. On 212eb6f this gives 128 lines in 34 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -347,7 +347,7 @@ exit codes can be traced even when the progress lines interleave.
 ```sh
 CORE_JOBS=2 steep/verify annotated
 steep/verify annotated commands files smoke
-steep/verify annotated cli options expectations groups inline checkfile
+steep/verify annotated cli options expectations groups severity inline checkfile
 steep/verify annotated compare-self
 steep/verify annotated bundle
 ```
@@ -383,11 +383,11 @@ Each engine checks a [disposable project](check_signatures.rb) with the
 locked collection. The [shared signature loader](signature_refinements.rb)
 selects SourceIndex, four subtyping refinements, 26 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
-TaggedLogging, SendArgs, Check, Expectations and LSPFormatter.
-The focused check covers 45 upstream
+TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
+The focused check covers 46 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb) and
-[printer](printer_probe.rb) callers, their 49 signatures and a
+[printer](printer_probe.rb) callers, their 50 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -480,9 +480,17 @@ its arguments. The [array store](https://github.com/tenderlove/zruby/blob/8e0a0d
 therefore checks that the value is a hash. The [runtime check](https://github.com/tenderlove/zruby/blob/8e0a0dc/src/shape.zig#L1237-L1239)
 has no nested key or value types to apply to that hash.
 
-The `inline` and `groups` stages share a [runner](../test/check_project.rb)
-that checks the file, line, start and end columns and diagnostic code against
+The `inline`, `severity` and `groups` stages share a [runner](../test/check_project.rb)
+that checks the output level, file, line, columns and diagnostic code against
 expected values before comparing the full GitHub Actions output.
+
+The [severity stage](../test/severity.rb) assigns a different level to each
+of four diagnostics. The default threshold includes warnings. With only
+warning, information and hint diagnostics, `--severity-level=error` exits
+successfully. Adding an error makes all four thresholds exit 1. GitHub
+output maps both information and hint to `notice`, so the test also checks
+their distinct codes and ranges. DriverHelper#keep_diagnostic? takes the
+same record as the diagnostic printer.
 
 The `groups` stage uses a fresh copy of the same project layout as stage
 22. It adds a bad method call to the tasks target and an unknown type to

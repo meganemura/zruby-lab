@@ -43,7 +43,7 @@ Run from the lab root. Start with the quick checks and add stages as needed.
 
 ```sh
 steep/verify
-steep/verify options expectations groups inline checkfile commands files bundle cli
+steep/verify options expectations groups severity inline checkfile commands files bundle cli
 CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 ```
 
@@ -52,6 +52,7 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 | quick | VM regressions, file operations, Psych, RBS, Unicode source locations, union types and CLI output |
 | options | Compare help, command and argument errors, and missing or invalid Steepfiles |
 | inline | Compare inline RBS diagnostics and test ZRuby enforcement of the same method signature |
+| severity | Compare all four diagnostic thresholds, the default and a filtered success |
 | groups | Check target and subgroup selection, repeated flags and signature validation scope |
 | checkfile | Compare multi-file Ruby and RBS stdin edits with one and two workers |
 | expectations | Compare YAML replay, stale diagnostics, deprecated RBS aliases and JSON from stdin on a Unicode path |
@@ -90,7 +91,7 @@ steep/verify annotated core:lsp_formatter
 REFERENCE=1 steep/bin/unit type_factory
 steep/bin/unit type_factory
 REFERENCE=1 steep/verify cli
-steep/verify annotated cli options expectations groups inline checkfile bundle
+steep/verify annotated cli options expectations groups severity inline checkfile bundle
 INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_watch/'
 ```
 

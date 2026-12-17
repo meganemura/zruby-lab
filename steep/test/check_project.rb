@@ -18,8 +18,8 @@ class CheckProject
   end
 
   def compare(name, ranges, *args)
-    expected = ranges.map do |path, line, first, last, code|
-      "::error file=#{path},line=#{line},endLine=#{line},col=#{first},endColumn=#{last}::[#{code}]"
+    expected = ranges.map do |path, line, first, last, code, level|
+      "::#{level || :error} file=#{path},line=#{line},endLine=#{line},col=#{first},endColumn=#{last}::[#{code}]"
     end
     outputs = @commands.map do |engine, cmd|
       base = "#{@out}/#{name}-#{engine}"
@@ -29,7 +29,7 @@ class CheckProject
       File.write("#{base}.stderr", stderr)
       File.write("#{base}.status", "#{status.exitstatus}\n")
       raise "#{base}: #{status} #{stderr}" unless stderr.empty? && status.exitstatus == (expected.empty? ? 0 : 1)
-      actual = stdout.lines.grep(/^::error /).map { |line| line.split("]", 2).first + "]" }
+      actual = stdout.lines.grep(/^::(?:error|warning|notice) /).map { |line| line.split("]", 2).first + "]" }
       raise "#{base}: #{actual.inspect}" unless actual == expected
       if expected.empty?
         raise base unless stdout.sub!(/^No type error detected\. [🫖🍵🧋🧉]$/, "No type error detected.")

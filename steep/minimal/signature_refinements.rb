@@ -8,7 +8,7 @@ module SignatureRefinements
   PATH_CHECKS = %w[project/target project/group].freeze
   STREAMS = %w[IO ::StringIO].freeze
   LOG_OUTPUTS = (STREAMS + ["String"]).freeze
-  FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby drivers/init drivers/vendor drivers/check expectations diagnostic/lsp_formatter] +
+  FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
            %w[tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
@@ -50,6 +50,8 @@ module SignatureRefinements
         raise "Missing #{method} in #{path}" unless changed
       end
       content
+    elsif name == "drivers/utils/driver_helper"
+      content.sub("untyped diagnostic, severity_level:", "#{PrinterSignatures::DIAGNOSTIC} diagnostic, severity_level:")
     elsif name == "drivers/check"
       content.gsub("notifications: Array[untyped]", "notifications: #{PrinterSignatures::NOTIFICATIONS}")
     elsif name == "expectations"
