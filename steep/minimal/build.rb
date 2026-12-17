@@ -152,7 +152,7 @@ class Annotate < Prism::Visitor
     elsif @scope == %w[Steep AST Annotation Collection] && name == :var_type
       signatures = ["(?lvar: Symbol | Parser::AST::Node | nil, ?ivar: Symbol?, ?const: RBS::TypeName?) -> Types::t?"]
     elsif @scope == %w[Steep AnnotationParser SyntaxError] && name == :initialize
-      signatures = ["(source: String, location: RBS::Location[untyped, untyped], ?exn: Exception?, ?message: String?) -> void"]
+      signatures = ["(source: String, location: RBS::Location[bot, bot], ?exn: Exception?, ?message: String?) -> void"]
     elsif @scope == %w[Steep Subtyping Constraints] && name == :solution
       signatures = ["(Check checker, ?variance: VariableVariance?, variables: Enumerable[AST::Types::variable], ?self_type: AST::Types::t?, ?instance_type: AST::Types::t?, ?class_type: AST::Types::t?, ?context: Context?) -> Interface::Substitution"]
     end

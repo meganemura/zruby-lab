@@ -186,7 +186,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 128 lines in 34 files, down from 274
+`untyped`. On 212eb6f this gives 96 lines in 27 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -384,10 +384,11 @@ locked collection. The [shared signature loader](signature_refinements.rb)
 selects SourceIndex, four subtyping refinements, 26 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
-The focused check covers 46 upstream
+It also checks eight more files that use source locations.
+The focused check covers 54 upstream
 implementations plus the [equality](equality_probe.rb),
-[Expand](expand_probe.rb), [keyword](keyword_probe.rb) and
-[printer](printer_probe.rb) callers, their 50 signatures and a
+[Expand](expand_probe.rb), [keyword](keyword_probe.rb),
+[printer](printer_probe.rb) and [location](location_probe.rb) callers, their 59 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -407,11 +408,22 @@ An empty message splits into no lines. The focused check allows a nil
 header because Rainbow 3.1.1 calls `to_s` on its argument. The overload
 is local to the disposable project.
 
+RBS 4.3.0 declares both child key parameters of `Location` contravariant.
+Nine files can accept `Location[bot, bot]` because they require no specific
+child keys. The location probe passes a location with a required `:name`
+and an optional `:comment` through TypeAssertion. Its reader still allows
+lookup by symbol, which can return nil. Adding an arbitrary required key
+through the reader is a static type error. This change removes 32 lines
+containing `untyped` without adding runtime checks of child keys.
+Two signature diagnostics delegate `relation` to their subtyping result
+and now use the same subject bound as the result.
+
 The negative run calls `even?` on both strings in the Expand probe and
 on the first element of an indexed keyword pair in the disposable copy.
-It also replaces the printer probe's URI with an integer. Both engines must
+It also replaces the printer probe's URI with an integer and attempts to
+add a required child in the location probe. Both engines must
 report two missing-method errors on String, one on Parser::AST::Node and
-one argument error for the notification, then exit with status 1.
+two argument errors for the notification and location, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.
 

@@ -24,8 +24,9 @@ for engine in cruby zruby; do
         [[ $(grep -Fc 'Type `::String` does not have method `even?`' "$out/$engine.out") != 2 ]] ||
         [[ $(grep -Fc 'Type `::Parser::AST::Node` does not have method `even?`' "$out/$engine.out") != 1 ]] ||
         ! grep -Eq '^lib/printer_probe.rb:.*Cannot pass a value of type' "$out/$engine.out" ||
-        ! grep -Fxq 'Detected 4 problems from 3 files' "$out/$engine.out"; then
-      echo "Expected two String errors, one node error and one notification error. See $out/$engine.out" >&2
+        ! grep -Eq '^lib/location_probe.rb:.*Cannot pass a value of type `::Symbol` as an argument of type `bot`' "$out/$engine.out" ||
+        ! grep -Fxq 'Detected 5 problems from 4 files' "$out/$engine.out"; then
+      echo "Expected two String errors, one node error, one notification error and one location error. See $out/$engine.out" >&2
       exit 1
     fi
   elif (( $# == 0 )); then

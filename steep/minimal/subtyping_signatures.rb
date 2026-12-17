@@ -20,6 +20,10 @@ module SubtypingSignatures
       return content.gsub(original, "def ==: (::Steep::_TypePredicate other)")
     end
     relation = "Relation[::Steep::Subtyping::Relation::_Subject]"
+    # Both signature diagnostics return result.relation directly.
+    if path == "steep/diagnostic/signature"
+      return content.gsub("def relation: () -> Subtyping::Relation[AST::Types::t]", "def relation: () -> Subtyping::#{relation}")
+    end
     # Stats counts comparisons of AST types and tests their equality.
     if path == "steep/subtyping/stats"
       report = File.read(File.join(__dir__, "sig/stats_report.rbs"))

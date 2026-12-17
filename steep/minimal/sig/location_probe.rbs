@@ -1,0 +1,3 @@
+module LocationProbe
+  def self.check: (RBS::Location[:name, :comment]) -> String?
+end

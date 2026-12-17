@@ -8,7 +8,12 @@ module SignatureRefinements
   PATH_CHECKS = %w[project/target project/group].freeze
   STREAMS = %w[IO ::StringIO].freeze
   LOG_OUTPUTS = (STREAMS + ["String"]).freeze
-  FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
+  # Location's child key parameters are contravariant. These consumers
+  # require no particular keys and can still query an arbitrary Symbol.
+  LOCATIONS = %w[annotation_parser ast/ignore ast/node/type_application ast/node/type_assertion
+                 diagnostic/ruby diagnostic/signature located_value server/rbs_entry_builder
+                 signature/validator].freeze
+  FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
            %w[tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
@@ -32,6 +37,9 @@ module SignatureRefinements
                     .sub("self.log_output: IO | String", "self.log_output: IO | ::StringIO | String")
     end
     name = path.delete_prefix("steep/")
+    if LOCATIONS.include?(name)
+      content = content.gsub("Location[untyped, untyped]", "Location[bot, bot]")
+    end
     if name == "drivers/vendor"
       content = content.gsub(/(std(?:out|err|in)): untyped/, '\1: IO')
                        .sub("vendor_dir: untyped", "vendor_dir: Pathname?")
