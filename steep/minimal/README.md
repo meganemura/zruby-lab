@@ -192,13 +192,14 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 49 lines in 16 files, down from 274
+`untyped`. On 212eb6f this gives 44 lines in 14 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
-Across 26 files, 42 equality methods use [structural
+Across 28 files, 47 equality methods use [structural
 interfaces](sig/equality.rbs) for the operation each guard calls.
-Logic::Base reads `class` and the other guards call `is_a?`.
+Logic::Base, two name comparisons and three method parameter comparisons
+read `class`. The other guards call `is_a?`.
 The [equality probe](equality_probe.rb) exercises both `==` and `eql?`
 with direct BasicObject subclasses that implement only the required
 operation. It covers AST types, parameter lists, functions, blocks and
@@ -207,8 +208,12 @@ its reversal. The previous `::Object` annotations rejected these peers at
 method entry. Steep checks the interfaces statically. In a separate
 runtime probe with a bare BasicObject, ZRuby reached the call to
 `is_a?` and raised NoMethodError there.
-The two comparisons in `ast/types/name.rb` keep their upstream signatures.
-Steep cannot infer the readers `name` and `args` from a class equality test.
+Steep cannot infer field readers from `other.class == self.class`. In the
+generated copies of `ast/types/name.rb` and `type_inference/method_params.rb`,
+each read after that guard uses an explicit `#: instance` assertion on the
+receiver. This assumes the peer reports its real class. The probe checks
+rejection of a class-only peer and equality with a duplicate for all five
+comparisons starting at stage 19.
 
 The [subtyping refinements](subtyping_signatures.rb) replace 55 lines
 containing `untyped`. General results and diagnostics use the existing
@@ -435,17 +440,17 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 
 Each engine checks a [disposable project](check_signatures.rb) with the
 locked collection. The [shared signature loader](signature_refinements.rb)
-selects SourceIndex, four subtyping refinements, 26 equality refinements,
+selects SourceIndex, four subtyping refinements, 28 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
 TypeConstruction, Typing, TypeCheckDatabase, CustomMethods and SignatureChangeDetector
-bring the focused check to 59 upstream
+bring the focused check to 61 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
 [printer](printer_probe.rb), [location](location_probe.rb),
 [change](change_probe.rb), [wire](wire_probe.rb) and
-[fingerprint](fingerprint_probe.rb) callers, their 67 signatures and a
+[fingerprint](fingerprint_probe.rb) callers, their 69 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 

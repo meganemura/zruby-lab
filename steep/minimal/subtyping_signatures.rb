@@ -5,7 +5,8 @@ module SubtypingSignatures
     "ast/types/#{name}"
   end.freeze
 
-  EQUALITY = (AST_TYPES + %w[
+  CLASS_GUARDS = %w[ast/types/name type_inference/method_params].freeze
+  EQUALITY = (AST_TYPES + CLASS_GUARDS + %w[
     ast/annotation interface/block interface/function interface/method_type
     interface/type_param services/content_change subtyping/relation
     type_inference/block_params type_inference/method_call
@@ -14,6 +15,9 @@ module SubtypingSignatures
   def self.refine(path, content)
     if EQUALITY.include?(path.delete_prefix("steep/"))
       original = "def ==: (untyped other)"
+      if CLASS_GUARDS.include?(path.delete_prefix("steep/"))
+        return content.gsub(original, "def ==: (::Steep::_ClassReader other)")
+      end
       if path == "steep/ast/types/logic"
         content = content.sub(original, "def ==: (::Steep::_ClassReader other)")
       end

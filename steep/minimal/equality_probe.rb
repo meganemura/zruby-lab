@@ -12,6 +12,22 @@ class ClassPeer < BasicObject
 end
 
 module EqualityProbe
+  def self.guarded
+    reader = ClassPeer.new
+    name = RBS::TypeName.new(name: :Demo, namespace: RBS::Namespace.root)
+    instance = Steep::AST::Types::Name::Instance.new(name: name, args: [])
+    singleton = Steep::AST::Types::Name::Singleton.new(name: name)
+    raise if instance == reader || singleton.eql?(reader) || instance == singleton
+    raise unless instance.eql?(instance.dup) && singleton == singleton.dup
+
+    node = Parser::AST::Node.new(:arg, [:x])
+    param = Steep::TypeInference::MethodParams::PositionalParameter.new(name: :x, type: nil, node: node)
+    rest = Steep::TypeInference::MethodParams::PositionalRestParameter.new(name: :x, type: nil, node: node)
+    block = Steep::TypeInference::MethodParams::BlockParameter.new(name: :x, type: nil, node: node, optional: false, self_type: nil)
+    raise if param == reader || rest.eql?(reader) || block == reader
+    raise unless param.eql?(param.dup) && rest == rest.dup && block.eql?(block.dup)
+  end
+
   def self.run
     atom = Steep::AST::Types::Any.instance
     logic = Steep::AST::Types::Logic::Base.instance

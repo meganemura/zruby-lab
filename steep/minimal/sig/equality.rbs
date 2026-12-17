@@ -17,5 +17,6 @@ class ClassPeer < BasicObject
 end
 
 module EqualityProbe
+  def self.guarded: () -> void
   def self.run: () -> void
 end

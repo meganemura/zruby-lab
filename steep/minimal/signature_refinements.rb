@@ -32,6 +32,12 @@ module SignatureRefinements
   end
 
   def self.source(path, ruby)
+    if SubtypingSignatures::CLASS_GUARDS.include?(path.delete_prefix("steep/"))
+      # Only narrow field reads on the right of the exact-class guard.
+      return ruby.gsub(/other\.class == self\.class &&(?:\n +other\.[^\n]+)+/) do |comparison|
+        comparison.gsub(/^( +)other\./) { "#{$1}(other #: instance\n#{$1})." }
+      end
+    end
     return DatabaseSignatures.annotate(ruby) if path == "steep/server/type_check_database"
     return ConstructionSignatures.adapt(ruby) if path == "steep/type_construction"
     PrinterSignatures.annotate(path, ruby)

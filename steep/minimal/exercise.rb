@@ -26,6 +26,7 @@ t = Steep::AST::Types
 if files.include?("steep/ast/types/logic")
   require_relative "equality_probe"
   EqualityProbe.run
+  EqualityProbe.guarded if files.include?("steep/source")
 end
 # Negative control in a separate process. A fatal contract error is not
 # rescuable, so it must never be part of the parity run.
