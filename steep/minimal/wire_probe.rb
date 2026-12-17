@@ -1,4 +1,9 @@
 module WireProbe
+  def self.response_keys(driver, reader)
+    reply = driver.wait_for_response_id(reader: reader, id: "target")
+    reply&.keys
+  end
+
   def self.transport(worker, session)
     worker << { id: 1, method: "check", params: { paths: ["a.rb"] } }
     session.write({ id: 1, result: nil })

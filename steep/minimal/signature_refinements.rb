@@ -111,7 +111,12 @@ module SignatureRefinements
       end
       content
     elsif name == "drivers/utils/driver_helper"
+      message = "Hash[Symbol, top]"
+      decoded = "::Steep::Server::WorkerProcess::decoded"
       content.sub("untyped diagnostic, severity_level:", "#{PrinterSignatures::DIAGNOSTIC} diagnostic, severity_level:")
+             .sub("unknown_responses: unknown_message_action) -> untyped", "unknown_responses: unknown_message_action) -> #{message}?")
+             .sub("?{ (untyped message) -> void } -> untyped", "?{ (#{message} message) -> void } -> #{message}?")
+             .sub("{ (untyped) -> bool } -> untyped", "{ (#{decoded}) -> bool } -> #{decoded}")
     elsif name == "drivers/check"
       content.gsub("notifications: Array[untyped]", "notifications: #{PrinterSignatures::NOTIFICATIONS}")
     elsif name == "expectations"

@@ -7,13 +7,18 @@ module PrinterSignatures
                "?codeDescription: ::LanguageServer::Protocol::Interface::CodeDescription::json?, " \
                "?tags: Array[::LanguageServer::Protocol::Constant::DiagnosticTag::t], " \
                "?relatedInformation: Array[::LanguageServer::Protocol::Interface::DiagnosticRelatedInformation::json] }"
-  NOTIFICATIONS = "Array[{ uri: String, diagnostics: Array[#{DIAGNOSTIC}] }]"
+  NOTIFICATION = "{ uri: String, diagnostics: Array[#{DIAGNOSTIC}] }"
+  NOTIFICATIONS = "Array[#{NOTIFICATION}]"
 
   def self.annotate(path, source)
     case path
     when "steep/drivers/check"
       old = /#: Array\[LanguageServer::Protocol::Interface::PublishDiagnosticsParams(?: \| Hash)?\]/
       replacement = NOTIFICATIONS
+      source = source.sub("ds = message[:params][:diagnostics]", "payload = message[:params] #: #{NOTIFICATION}\n              ds = payload[:diagnostics]")
+                     .sub("diagnostic_notifications << message[:params]", "diagnostic_notifications << payload")
+                     .sub("if message[:params][:type]", "notice = message[:params] #: { type: Integer, message: String }\n              if notice[:type]")
+                     .sub("error_messages << message[:params][:message]", "error_messages << notice[:message]")
     when "steep/diagnostic/lsp_formatter"
       # Stages 22 through 25 keep only the ERROR constant.
       return source unless source.include?("def format(")

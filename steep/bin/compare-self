@@ -29,8 +29,9 @@ for engine in cruby zruby; do
         [[ $(grep -Ec '^lib/wire_probe.rb:.*Cannot pass a value of type' "$out/$engine.out") != 2 ]] ||
         ! grep -Eq '^lib/fingerprint_probe.rb:.*Type `::Integer` does not have method `upcase`' "$out/$engine.out" ||
         ! grep -Eq '^lib/source_probe.rb:.*Type `::String` does not have method `even\?`' "$out/$engine.out" ||
-        ! grep -Fxq 'Detected 11 problems from 8 files' "$out/$engine.out"; then
-      echo "Expected four String errors, one node error, one Integer error and five invalid arguments. See $out/$engine.out" >&2
+        ! grep -Eq '^lib/wire_probe.rb:.*does not have method `keys`' "$out/$engine.out" ||
+        ! grep -Fxq 'Detected 12 problems from 8 files' "$out/$engine.out"; then
+      echo "Expected four String errors, one node error, one Integer error, one nullable response error and five invalid arguments. See $out/$engine.out" >&2
       exit 1
     fi
   elif (( $# == 0 )); then

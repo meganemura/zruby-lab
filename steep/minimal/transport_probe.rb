@@ -34,3 +34,33 @@ client.close
 session.write(request)
 raise unless server.closed?
 session.close
+
+helper = Object.new.extend(Steep::Drivers::Utils::DriverHelper)
+input, output = IO.pipe
+reader = transport::Reader.new(input)
+writer = transport::Writer.new(output)
+writer.write({ id: "before", result: 1 })
+writer.write({ method: "progress" })
+writer.write({ id: "target", result: nil })
+writer.write({ id: "skip", result: false })
+writer.write({ id: "next", result: 2 })
+writer.write({ id: "wrong", result: 3 })
+writer.write({ id: "last", result: 4 })
+writer.close
+
+seen = []
+reply = helper.wait_for_response_id(reader: reader, id: "target") { |msg| seen << (msg[:id] || msg[:method]) }
+raise unless seen == ["before", "progress"]
+raise unless reply == { id: "target", result: nil, jsonrpc: "2.0" }
+matched = helper.wait_for_message(reader: reader) { |msg| msg[:id] == "next" }
+raise unless matched[:result] == 2
+begin
+  helper.wait_for_response_id(reader: reader, id: "last", unknown_responses: :raise)
+  raise "missing error for unrelated response"
+rescue RuntimeError => error
+  raise unless error.message.start_with?("Unexpected message:") && error.message.include?("wrong")
+end
+raise unless helper.wait_for_response_id(reader: reader, id: "last")[:result] == 4
+raise unless helper.wait_for_response_id(reader: reader, id: "absent").nil?
+raise unless helper.wait_for_message(reader: reader) { true }.nil?
+reader.close

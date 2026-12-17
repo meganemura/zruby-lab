@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 38 lines in 10 files, down from 274
+`untyped`. On 212eb6f this gives 35 lines in 9 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -477,6 +477,15 @@ after session close and a disconnected peer. A separate
 [negative probe](worker_contract.rb) checks that annotated ZRuby rejects
 an integer at the worker send boundary.
 
+DriverHelper waits for a matching ID or a predicate. The transport probe
+checks callback order for unrelated replies and notifications, skipping
+a nonmatch, raising on an unexpected ID and resuming at the next frame.
+A reply containing a null result still returns a hash. End of input before
+a match returns nil. The predicate can inspect any decoded JSON value.
+For ID-based waits the hash values remain opaque. In the generated Check
+copy, the two notification branches assert the payload shapes for
+diagnostics and window messages after dispatching on the method name.
+
 The [source probe](source_probe.rb) checks the tokens Prism 2.3.0 passes
 to Steep's parser builder. Each token pairs a string with a
 `Parser::Source::Range`. The builder returns the same string object.
@@ -528,10 +537,12 @@ It also replaces the printer probe's URI with an integer and attempts to
 add a required child in the location probe. It changes one edit column
 from an integer to a string. The wire probe passes a symbolic role where
 the packed code must be an integer, calls `even?` on the request ID and
-passes an integer to the session writer.
+passes an integer to the session writer. It also calls `keys` without
+checking whether the reader reached end of input.
 The fingerprint probe calls `upcase` on the size of a fingerprint.
 Both engines must report four missing-method errors on String, one each
-on Integer and Parser::AST::Node and five argument errors, then exit with status 1.
+on Integer, Parser::AST::Node and the nullable reply, and five argument
+errors, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.
 
