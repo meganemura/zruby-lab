@@ -34,6 +34,8 @@ for stage in "$@"; do
     quick)
       "$prefix/bin/zruby" zruby/check.rb
       ruby zruby/check-raise.rb
+      ruby zruby/check-json.rb
+      "$prefix/bin/zruby" zruby/check-json.rb
       "$prefix/bin/zruby" zruby/check-raise.rb
       bash zruby/check-comments.sh "$prefix/bin/zruby"
       temp=$(mktemp -d "$PWD/.work/file.XXXXXXXX")

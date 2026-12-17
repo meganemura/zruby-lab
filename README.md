@@ -222,6 +222,11 @@ while 4.1.0.beta3 excludes itself. Both lockfiles listed 24 gem names.
   for other raise sites such as missing methods. For an existing patched
   checkout, apply `git apply ../../zruby/name-error.patch` inside
   `.work/zruby` and rebuild before running the checks.
+- Match CRuby JSON state selection for `to_json`. An existing state is
+  reused, a hash configures a new state and other arguments select defaults.
+  For an existing checkout, apply `git apply ../../zruby/json-state.patch`
+  inside `.work/zruby` and rebuild. The [regression test](zruby/check-json.rb)
+  runs in `steep/verify quick`.
 - Build Psych and RBS against ZRuby. Bind RBS symbols locally to avoid the
   embedded parser's ABI. Forward keyword constructors through Ruby.
   The RBS teardown hook is empty in this revision. The adapter for Psych's

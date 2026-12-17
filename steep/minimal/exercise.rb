@@ -128,6 +128,23 @@ end
 
 if t.const_defined?(:Name, false)
   name = RBS::TypeName.new(namespace: RBS::Namespace.root, name: :Array)
+  require_relative "equality_probe"
+  require "json"
+  peer = PredicatePeer.new
+  [name.namespace, name].each do |item|
+    raise if item == peer || item.eql?(peer)
+    raise unless item == item.dup && item.eql?(item.dup)
+  end
+  relative = RBS::Namespace.new(path: [], absolute: false)
+  raise if name.namespace == relative || name == RBS::TypeName.new(namespace: relative, name: :Array)
+  unicode = RBS::TypeName.new(namespace: name.namespace, name: :Array名)
+  raise unless unicode.to_json == '"::Array名"' && JSON.generate(unicode) == unicode.to_json
+  [nil, 1, "ignored", Object.new].each { |state| raise unless unicode.to_json(state) == unicode.to_json }
+  options = { ascii_only: true }
+  state = JSON::State.new(options)
+  raise unless JSON::State.from_state(state).equal?(state)
+  raise unless unicode.to_json(options) == '"::Array\u540d"' && unicode.to_json(state) == unicode.to_json(options)
+
   array = t::Name::Instance.new(name: name, args: [var])
   raise unless replacement.apply?(array) && array.free_variables == Set[:X]
   raise unless array.subst(replacement).free_variables.empty?

@@ -81,6 +81,9 @@ module SignatureRefinements
     return File.read(File.join(__dir__, "sig/source_index.rbs")) if path == "steep/index/source_index"
 
     content = File.read(signature)
+    if %w[rbs/namespace rbs/type_name].include?(path)
+      return content.sub("def ==: (untyped other)", "def ==: (::Steep::_TypePredicate other)")
+    end
     if path == "steep"
       return content.sub("(IO output,", "(IO | ::StringIO output,")
                     .sub("self.log_output: IO | String", "self.log_output: IO | ::StringIO | String")

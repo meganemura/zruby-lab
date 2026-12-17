@@ -1,0 +1,14 @@
+--- a/src/builtin/zruby/json.rb
++++ b/src/builtin/zruby/json.rb
+@@ -81,8 +81,9 @@
+ 
+       #: (untyped) -> State
+       def self.from_state opts
+-        return opts if opts.is_a?(State)
+-        new(opts)
++        return opts if self === opts
++        return new(opts) if Hash === opts
++        State.new
+       end
+ 
+       # @rbs!

@@ -272,7 +272,7 @@ def annotate(path, src, sig)
   # Check declares this reader without assigning @targets.
   signatures[[%w[Steep Drivers Check], :reader, :targets]] ||= ["nil"] if path == "steep/drivers/check"
   # No signature for this JSON hook in the pinned RBS gem.
-  signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?untyped state) -> String"] if path == "rbs/type_name"
+  signatures[[%w[RBS TypeName], :instance, :to_json]] ||= ["(?top state) -> String"] if path == "rbs/type_name"
   signatures[[%w[Steep Interface Shape], :instance, :to_s]] ||= ["() -> String"] if path == "steep/interface/shape"
   signatures[[%w[Steep Interface MethodType], :instance, :+]] ||= signatures.fetch([%w[Steep Interface MethodType], :instance, :unify_overload]) if path == "steep/interface/method_type"
   signatures[[%w[Steep TypeInference Context], :instance, :inspect]] ||= ["() -> String"] if path == "steep/type_inference/context"

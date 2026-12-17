@@ -192,11 +192,11 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 11 lines in 4 files, down from 274
+`untyped`. On 212eb6f this gives 8 lines in 2 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
-Across 28 files, 47 equality methods use [structural
+Across 28 Steep files, 47 equality methods use [structural
 interfaces](sig/equality.rbs) for the operation each guard calls.
 Logic::Base, two name comparisons and three method parameter comparisons
 read `class`. The other guards call `is_a?`.
@@ -214,6 +214,15 @@ each read after that guard uses an explicit `#: instance` assertion on the
 receiver. This assumes the peer reports its real class. The probe checks
 rejection of a class-only peer and equality with a duplicate for all five
 comparisons starting at stage 19.
+
+Stage 7 also checks the RBS gem copies of Namespace and TypeName against
+a peer that implements only `is_a?`, duplicates and relative names.
+TypeName delegates JSON generation to String. The optional state argument
+has type `top` because even unrelated objects are valid and select default
+settings. The [JSON patch](../../zruby/json-state.patch) fixes that fallback
+in ZRuby. Tests include non-ASCII text, ASCII escaping via a hash or an
+existing state and automatic serialization via `JSON.generate`. These gem
+copies run in the minimal suite outside the focused Steep self-check.
 
 The shared Equatable module also accepts `_ClassReader` for both `==` and
 `eql?`. Its generated copy asserts `::Object` only when reading instance
