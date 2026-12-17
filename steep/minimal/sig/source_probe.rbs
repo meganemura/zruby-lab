@@ -1,0 +1,7 @@
+class TokenBuilder < Steep::Source::Builder
+  def string_value: ([String, Parser::Source::Range]) -> String
+end
+
+module SourceProbe
+  def self.run: () -> void
+end

@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 44 lines in 14 files, down from 274
+`untyped`. On 212eb6f this gives 43 lines in 13 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -444,15 +444,24 @@ selects SourceIndex, four subtyping refinements, 28 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
-TypeConstruction, Typing, TypeCheckDatabase, CustomMethods and SignatureChangeDetector
-bring the focused check to 61 upstream
+TypeConstruction, Typing, TypeCheckDatabase, CustomMethods, Source and SignatureChangeDetector
+bring the focused check to 62 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
 [printer](printer_probe.rb), [location](location_probe.rb),
-[change](change_probe.rb), [wire](wire_probe.rb) and
-[fingerprint](fingerprint_probe.rb) callers, their 69 signatures and a
+[change](change_probe.rb), [wire](wire_probe.rb),
+[fingerprint](fingerprint_probe.rb) and [source](source_probe.rb) callers,
+their 71 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
+
+The [source probe](source_probe.rb) checks the tokens Prism 2.3.0 passes
+to Steep's parser builder. Each token pairs a string with a
+`Parser::Source::Range`. The builder returns the same string object.
+The parser shim leaves the inherited `value` method untyped, so a runtime
+check verifies the pair and the result. The probe checks the parsed values
+of an escaped string, a symbol, a character literal, a word array and a
+heredoc with a non-ASCII character.
 
 The [fingerprint signatures](fingerprint_signatures.rb) describe RBS directives,
 declarations and nested annotations, plus inline declaration tuples. RBS
@@ -492,12 +501,13 @@ and now use the same subject bound as the result.
 
 The negative run calls `even?` on both strings in the Expand probe and
 on the first element of an indexed keyword pair in the disposable copy.
+It also calls `even?` on the string returned by the source builder.
 It also replaces the printer probe's URI with an integer and attempts to
 add a required child in the location probe. It changes one edit column
 from an integer to a string. The wire probe passes a symbolic role where
 the packed code must be an integer and calls `even?` on the request ID.
 The fingerprint probe calls `upcase` on the size of a fingerprint.
-Both engines must report three missing-method errors on String, one each
+Both engines must report four missing-method errors on String, one each
 on Integer and Parser::AST::Node and four argument errors, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.

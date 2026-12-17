@@ -18,7 +18,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -65,6 +65,8 @@ module SignatureRefinements
     when "services/content_change"
       edit = "{ text: String, ?range: #{PrinterSignatures::RANGE}?, ?rangeLength: Integer }"
       content.sub!("def self.from_lsp: (Array[untyped])", "def self.from_lsp: (Array[#{edit}])")
+    when "source"
+      content.sub!("def string_value: (untyped token) -> untyped", "def string_value: ([String, ::Parser::Source::Range] token) -> String")
     when "typing"
       content.sub!("def self.summary: (untyped node)", "def self.summary: (Parser::AST::Node node)")
     when "located_value"

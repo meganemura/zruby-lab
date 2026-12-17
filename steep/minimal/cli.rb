@@ -49,7 +49,7 @@ run_probe = lambda do |engine, script, **options|
   Open3.capture3(env, *args, **options)
 end
 
-%w[database_probe.rb fingerprint_probe.rb].each do |script|
+%w[database_probe.rb fingerprint_probe.rb source_probe.rb].each do |script|
   commands.each_key do |engine|
     out, err, status = run_probe.call(engine, script)
     abort "#{engine} #{script} failed: #{status} #{out} #{err}" unless status.success? && out.empty? && err.empty?

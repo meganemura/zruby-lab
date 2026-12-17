@@ -21,11 +21,11 @@ SignatureRefinements::FILES.each do |path|
   File.write(signature, SignatureRefinements.read(path, signature))
   files.push(source, sig)
 end
-%w[equality printer expand keyword location change wire fingerprint].each do |name|
+%w[equality printer expand keyword location change wire fingerprint source].each do |name|
   source = "#{name}_probe.rb"
   sig = name == "equality" ? "sig/equality.rbs" : "sig/#{name}_probe.rbs"
   probe = File.read(File.join(__dir__, source))
-  probe.gsub!(".upcase", ".even?") if name == "expand" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+  probe.gsub!(".upcase", ".even?") if %w[expand source].include?(name) && ENV["LAB_CHECK_SIGNATURES"] == "negative"
   probe.sub!(%q{uri: "file:///example.rb"}, "uri: 42") if name == "printer" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
   if name == "location" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
     probe.sub!("assertion.location[:name]", "assertion.location.add_required_child(:other, 0...1)\n    assertion.location[:name]")
