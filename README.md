@@ -58,6 +58,7 @@ CORE_JOBS=2 SMOKE_JOBS=2 steep/verify core smoke compare-self
 | expectations | Compare YAML replay, stale diagnostics, deprecated RBS aliases and JSON from stdin on a Unicode path |
 | commands | Compare project, annotations, CSV stats, validate, GitHub diagnostics and a two-worker check |
 | bundle | Run bundle install --local, bundle exec, the generated bin/steep and upstream binstub tests |
+| query | Run the upstream query CLI tests, including live daemon sessions |
 | daemon | Run upstream DaemonTest with the CRuby test driver and ZRuby CLI |
 | files | Compare init, vendor and binstub behavior with default and custom paths in isolated directories |
 | cli | Drive ZRuby subprocesses from upstream CLI and checkfile tests using CRuby |

@@ -19,10 +19,10 @@ if [[ ${1:-} == annotated ]]; then
         fi
         LAB_TYPED_DIR="$out/26/unit" steep/verify "$stage"
         ;;
-      compare-self|smoke|smoke:?*|commands|files|cli|options|expectations|groups|severity|inline|checkfile|bundle|daemon)
+      compare-self|smoke|smoke:?*|commands|files|cli|options|expectations|groups|severity|inline|checkfile|bundle|query|daemon)
         LAB_TYPED_DIR="$out/26/cli" steep/verify "$stage"
         ;;
-      *) echo "Expected core, core:SUITE, compare-self, smoke, smoke:PROJECT, commands, files, cli, options, expectations, groups, severity, inline, checkfile, bundle or daemon" >&2; exit 2 ;;
+      *) echo "Expected core, core:SUITE, compare-self, smoke, smoke:PROJECT, commands, files, cli, options, expectations, groups, severity, inline, checkfile, bundle, query or daemon" >&2; exit 2 ;;
     esac
   done
   exit 0
@@ -67,10 +67,11 @@ for stage in "$@"; do
       ;;
     core:?*) steep/bin/core "${stage#core:}" ;;
     core|smoke|files|bundle|minimal|compare-self) "steep/bin/$stage" ;;
+    query) INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_query_/' ;;
     daemon) INTEGRATION=1 steep/bin/unit -n '/^DaemonTest#/' ;;
     cli)
       INTEGRATION=1 steep/bin/unit -n '/^CLITest#test_(check_|version|annotations|stats_|ci_jobs|jobs_count|query_|watch|steep_command_option)|^CLI::CheckfileTest#/'
       ;;
-    *) echo "Unknown stage: $stage (quick, minimal, options, expectations, groups, severity, inline, checkfile, commands, core, smoke, files, bundle, cli, daemon, compare-self)" >&2; exit 2 ;;
+    *) echo "Unknown stage: $stage (quick, minimal, options, expectations, groups, severity, inline, checkfile, commands, core, smoke, files, bundle, cli, query, daemon, compare-self)" >&2; exit 2 ;;
   esac
 done

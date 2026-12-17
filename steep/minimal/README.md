@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 34 lines in 8 files, down from 274
+`untyped`. On 212eb6f this gives 28 lines in 7 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -455,14 +455,14 @@ four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry poin
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
 TypeConstruction, Typing, TypeCheckDatabase, CustomMethods, Source, Equatable,
-SignatureChangeDetector, WorkerProcess, CommandSocket and Query bring the
-focused check to 66 upstream
+SignatureChangeDetector, WorkerProcess, CommandSocket, Query and Daemon::Server
+bring the focused check to 67 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
 [printer](printer_probe.rb), [location](location_probe.rb),
 [change](change_probe.rb), [wire](wire_probe.rb),
 [fingerprint](fingerprint_probe.rb) and [source](source_probe.rb) callers,
-their 75 signatures and a
+their 76 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -475,6 +475,15 @@ socket checks stderr and exit status 1. The fixture does not run a daemon.
 The generated Query driver annotates each local request separately and
 uses the recursive decoded JSON type for the response. The diagnostics
 branch asserts the existing query result type.
+
+Run `REFERENCE=1 steep/verify query` and `steep/verify annotated query` under
+a process supervisor to compare the upstream CLI tests with real daemons.
+The query stage selects the same tests as the query subset of `cli`.
+The generated daemon signatures assume JSON objects for protocol messages
+and allow nil at end of input. The typecheck handler asserts the parameter
+shape after dispatch. The change code permits nil because a hash lookup
+can miss. The transport probe checks codes 1, 2 and 3 for creation,
+modification and deletion, and verifies response selection and EOF.
 
 The [transport probe](transport_probe.rb) sends consecutive frames through
 a pipe and checks non-ASCII paths, nested values, a null result and the
@@ -675,7 +684,8 @@ poll for changes, so their assertion totals depend on the number of
 polls. Use pass, failure, error and skip counts for those comparisons.
 Run `steep/verify annotated daemon` under a supervisor that reaps orphaned
 processes. With Steep 212eb6f, all 14 daemon tests passed on CRuby
-and on the 127-file ZRuby overlay, with 75 assertions per engine.
+and on the 130-file ZRuby overlay, with 75 assertions per engine.
+The separate query stage passed all 11 tests on both engines.
 The 59 CLI and checkfile tests also passed on both engines using the
 earlier 125-file overlay on ZRuby.
 

@@ -64,3 +64,24 @@ raise unless helper.wait_for_response_id(reader: reader, id: "last")[:result] ==
 raise unless helper.wait_for_response_id(reader: reader, id: "absent").nil?
 raise unless helper.wait_for_message(reader: reader) { true }.nil?
 reader.close
+
+daemon = Steep::Daemon::Server.allocate
+paths = %w[/created.rb /changed.rb /deleted.rb]
+changes = daemon.send(:build_lsp_changes, paths, [paths.first], [paths.last])
+raise unless changes == [
+  { uri: "file:///created.rb", type: 1 },
+  { uri: "file:///changed.rb", type: 2 },
+  { uri: "file:///deleted.rb", type: 3 }
+]
+input, output = IO.pipe
+reader = transport::Reader.new(input)
+writer = transport::Writer.new(output)
+writer.write({ method: "notice" })
+writer.write({ id: "before", result: 1 })
+writer.write({ id: "match", result: false })
+writer.close
+raise unless daemon.send(:read_one_message, reader)[:method] == "notice"
+raise unless daemon.send(:wait_for_response, reader, "match") == { id: "match", result: false, jsonrpc: "2.0" }
+raise unless daemon.send(:wait_for_response, reader, "missing").nil?
+raise unless daemon.send(:read_one_message, reader).nil?
+reader.close

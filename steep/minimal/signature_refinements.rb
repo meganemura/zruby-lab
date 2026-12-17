@@ -18,7 +18,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[drivers/query server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[daemon/server drivers/query server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -38,6 +38,9 @@ module SignatureRefinements
   ].freeze
 
   def self.source(path, ruby)
+    if path == "steep/daemon/server"
+      return ruby.sub("params = request[:params]", "params = request[:params] #: ::Steep::Server::CustomMethods::TypeCheck::params")
+    end
     if path == "steep/drivers/query"
       params = QUERY_PARAMS.each
       ruby = ruby.gsub(/^( +)request = \{/) do |line|
@@ -82,6 +85,12 @@ module SignatureRefinements
     when "services/content_change"
       edit = "{ text: String, ?range: #{PrinterSignatures::RANGE}?, ?rangeLength: Integer }"
       content.sub!("def self.from_lsp: (Array[untyped])", "def self.from_lsp: (Array[#{edit}])")
+    when "daemon/server"
+      message = "Hash[Symbol, ::Steep::Server::WorkerProcess::decoded]"
+      content.sub!("Hash[Symbol, untyped] params", "::Steep::Server::CustomMethods::TypeCheck::params params")
+      content.sub!("Array[Hash[Symbol, untyped]]", "Array[{ uri: String, type: Integer? }]")
+      content.gsub!("Hash[Symbol, untyped]", message)
+      content.sub!(") -> untyped", ") -> #{message}?")
     when "drivers/query"
       content.sub!("(Hash[Symbol, untyped] request) -> untyped",
                    "({ id: String, method: String, params: #{QUERY_PARAMS.join(" | ")} } request) -> Server::WorkerProcess::decoded")
