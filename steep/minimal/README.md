@@ -179,16 +179,18 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 176 lines in 48 files, down from 274
+`untyped`. On 212eb6f this gives 152 lines in 40 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
-Across 17 AST type files, 18 equality methods use [structural
+Across 26 files, 42 equality methods use [structural
 interfaces](sig/equality.rbs) for the operation each guard calls.
 Logic::Base reads `class` and the other guards call `is_a?`.
 The [equality probe](equality_probe.rb) exercises both `==` and `eql?`
 with direct BasicObject subclasses that implement only the required
-operation. The previous `::Object` annotations rejected these peers at
+operation. It covers AST types, parameter lists, functions, blocks and
+subtyping relations. A relation with identical endpoints must also equal
+its reversal. The previous `::Object` annotations rejected these peers at
 method entry. Steep checks the interfaces statically. In a separate
 runtime probe with a bare BasicObject, ZRuby reached the call to
 `is_a?` and raised NoMethodError there.
@@ -317,9 +319,9 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 
 This uses a [disposable project](check_signatures.rb) per engine with the
 locked collection, SourceIndex, four files with subtyping refinements
-and the 17 AST type files with equality refinements. It checks those
-22 implementations, the equality probe, an [Expand caller](expand_probe.rb)
-and all 24 corresponding signatures at error severity. The minimal runtime
+and the 26 files with equality refinements. It checks those
+31 implementations, the equality probe, an [Expand caller](expand_probe.rb)
+and all 33 corresponding signatures at error severity. The minimal runtime
 test also checks object identity and the resulting uppercase strings.
 The negative run replaces both `upcase` calls with `even?` in the disposable
 copy and requires two missing-method errors on String and exit status 1.

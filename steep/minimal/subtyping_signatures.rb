@@ -1,9 +1,15 @@
 # Use Relation's declared covariant bound wherever the subject can vary
 # between types, methods, blocks, functions and parameter lists.
 module SubtypingSignatures
-  EQUALITY = %w[any boolean bot class instance intersection literal logic nil proc record self top tuple union var void].map do |name|
+  AST_TYPES = %w[any boolean bot class instance intersection literal logic nil proc record self top tuple union var void].map do |name|
     "ast/types/#{name}"
   end.freeze
+
+  EQUALITY = (AST_TYPES + %w[
+    ast/annotation interface/block interface/function interface/method_type
+    interface/type_param services/content_change subtyping/relation
+    type_inference/block_params type_inference/method_call
+  ]).freeze
 
   def self.refine(path, content)
     if EQUALITY.include?(path.delete_prefix("steep/"))

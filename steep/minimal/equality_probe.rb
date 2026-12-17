@@ -19,5 +19,15 @@ module EqualityProbe
     reader = ClassPeer.new
     raise if atom == predicate || atom.eql?(predicate)
     raise if logic == reader || logic.eql?(reader)
+
+    params = Steep::Interface::Function::Params.empty
+    function = Steep::Interface::Function.new(params: params, return_type: atom, location: nil)
+    block = Steep::Interface::Block.new(type: function, self_type: nil, optional: false)
+    relation = Steep::Subtyping::Relation.new(sub_type: atom, super_type: atom)
+    raise if params == predicate || params.eql?(predicate)
+    raise if function == predicate || function.eql?(predicate)
+    raise if block == predicate || block.eql?(predicate)
+    raise if relation == predicate || relation.eql?(predicate)
+    raise unless relation == relation.flip && relation.eql?(relation.flip)
   end
 end
