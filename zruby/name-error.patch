@@ -1,0 +1,72 @@
+--- a/src/class.zig
++++ b/src/class.zig
+@@ -1495,20 +1495,29 @@
+         }
+         return cls.get();
+     }
+ 
++    fn missingConstant(rt: *Runtime, id: SymbolId, comptime fmt: []const u8, args: anytype) Error {
++        const text = std.fmt.allocPrint(rt.mem, fmt, args) catch |err| return err;
++        defer rt.mem.free(text);
++        const message = rt.newString(text) catch |err| return err;
++        const exc = RException.init(rt, rt.eNameError, message) catch |err| return err;
++        exc.cast(RException).name_id = id;
++        return rt.raiseException(exc);
++    }
++
+     /// `Module#const_missing`, the default: the NameError for a constant nothing
+     /// defines, or for a private one reached from outside.
+     fn modConstMissing(rt: *Runtime, recv: Value, name: Value) Error!Value {
+         // Interning a String name can allocate, so the root is read after it.
+         const id = try rt.nameArgToId(name);
+         const ref = rt.vm.ec.private_const_ref;
+         rt.vm.ec.private_const_ref = .qnil;
+         var buf: [128]u8 = undefined;
+-        if (!ref.isNil()) return rt.raisef(rt.eNameError, "private constant {s}::{s} referenced", .{ ref.cast(RClass).class2name(&buf), rt.id2name(id) });
++        if (!ref.isNil()) return missingConstant(rt, id, "private constant {s}::{s} referenced", .{ ref.cast(RClass).class2name(&buf), rt.id2name(id) });
+         const path = recv.cast(RClass).class2name(&buf);
+-        if (recv == rt.cObject) return rt.raisef(rt.eNameError, "uninitialized constant {s}", .{rt.id2name(id)});
+-        return rt.raisef(rt.eNameError, "uninitialized constant {s}::{s}", .{ path, rt.id2name(id) });
++        if (recv == rt.cObject) return missingConstant(rt, id, "uninitialized constant {s}", .{rt.id2name(id)});
++        return missingConstant(rt, id, "uninitialized constant {s}::{s}", .{ path, rt.id2name(id) });
+     }
+ 
+     fn modRemoveMethod(rt: *Runtime, recv: Value, args: []const Value) Error!Value {
+         const scope = rt.newScope();
+--- a/src/exception.zig
++++ b/src/exception.zig
+@@ -19,8 +19,10 @@
+     fields: Value = Value.qundef,
+     /// A `String`, or `nil` when raised without one.
+     message: Value,
+     path: Value = Value.qnil,
++    // An interned identifier needs no additional GC root.
++    name_id: ?@import("symbol.zig").SymbolId = null,
+     /// `nil` until raised; then an `ArrayBuffer` of interleaved `[iseq, pc, node_id, owner]`
+     /// 4-tuples, which `Exception#backtrace` turns into an Array of Strings and
+     /// caches here in their place.
+     backtrace: Value = Value.qnil,
+@@ -62,8 +64,13 @@
+         };
+         return Value.fromHeapPtr(exc);
+     }
+ 
++    fn nameErrorName(_: *Runtime, recv: Value) Error!Value {
++        const id = recv.cast(RException).name_id orelse return .qnil;
++        return Value.fromSymbolId(id);
++    }
++
+     /// `LoadError#path`.
+     pub fn loadErrorPath(_: *Runtime, recv: Value) Error!Value {
+         return recv.cast(RException).path;
+     }
+@@ -78,8 +85,9 @@
+         try rt.defineFrozenMethod(rt.cException, "message", excMessage);
+         try rt.defineFrozenMethod(rt.cException, "to_s", excMessage);
+         try rt.defineFrozenMethod(rt.cException, "backtrace", excBacktrace);
+         try rt.defineFrozenMethod(rt.cException, "cause", excCause);
++        try rt.defineFrozenMethod(rt.eNameError, "name", nameErrorName);
+         try rt.defineFrozenMethod(rt.eLoadError, "path", loadErrorPath);
+     }
+ 
+     fn exceptionAlloc(rt: *Runtime, class: Value) Error!Value {

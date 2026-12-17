@@ -186,7 +186,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 81 lines in 26 files, down from 274
+`untyped`. On 212eb6f this gives 75 lines in 21 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -236,6 +236,20 @@ requests a missing implementation target, then restores Example with a
 bad return value. It checks the resolved name, method receiver type,
 diagnostic classes and the missing-name log after removing its timestamp.
 This exercises the service directly, before CLI severity filtering.
+
+Typing.summary takes a parser node. The resolution probe checks the
+summary of the class declaration after each edit. LocatedValue equality
+requires the same type predicate as the AST comparisons. Tuple and Union
+discard the location passed to `with_location`. Var.fresh also ignores
+its location keyword. These three arguments use RBS `top` to accept any
+value while preventing assumptions about its methods in the body.
+The minimal exercise checks copies with nil and opaque locations.
+
+The [diagnostic name probe](diagnostic_name.rb) checks that two lookups
+of a removed diagnostic warn twice and return the same subclass of Base.
+An unrelated missing diagnostic must raise NameError with the requested
+symbol. The lab's [ZRuby patch](../../zruby/name-error.patch) stores it
+when the default constant lookup fails.
 
 The [statistics report](sig/stats_report.rbs) describes cache counters,
 optional memory usage and ranked arrays. Rounded timings use the
@@ -409,10 +423,10 @@ selects SourceIndex, four subtyping refinements, 26 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
-TypeConstruction brings the focused check to 55 upstream
+TypeConstruction and Typing bring the focused check to 56 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
-[printer](printer_probe.rb) and [location](location_probe.rb) callers, their 60 signatures and a
+[printer](printer_probe.rb) and [location](location_probe.rb) callers, their 61 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 

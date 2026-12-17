@@ -34,5 +34,6 @@ path = Pathname("lib/example.rb")
   SOURCE
   service.update(changes: { path => [change.string(code)] })
   file = service.typecheck_source(path: path, target: target)
+  raise "Wrong source summary" unless Steep::Typing.summary(file.node) == "1:0:class Example"
   p file.diagnostics.map(&:class)
 end

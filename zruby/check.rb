@@ -37,4 +37,24 @@ rescue NoMethodError => error
   actual = error.backtrace_locations.first.lineno
   raise "chained call at #{actual}, expected #{line}" unless actual == line
 end
+# The missing constant name must survive rescue, even for a string lookup.
+module LabNameError
+end
+[Object, LabNameError].each do |owner|
+  [:LabAbsent, "LabAbsent"].each do |key|
+    begin
+      owner.const_get(key)
+      raise "expected missing constant"
+    rescue NameError => error
+      raise "wrong missing name" unless error.name == :LabAbsent
+    end
+  end
+end
+begin
+  LabNameError::OtherMissing
+  raise "expected missing constant"
+rescue NameError => error
+  raise "wrong qualified name" unless error.name == :OtherMissing
+end
+raise "unexpected name" unless NameError.new("plain").name.nil?
 puts "OK"

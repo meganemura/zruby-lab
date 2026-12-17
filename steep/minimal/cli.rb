@@ -41,6 +41,20 @@ commands = {
   zruby: [runner],
   typed: [runner]
 }
+# Removed diagnostic names warn on each lookup and reuse the same class.
+lookup = "#{__dir__}/diagnostic_name.rb"
+warnings = commands.map do |engine, cmd|
+  env = {"LAB_TYPED_DIR" => engine == :typed ? typed.fetch("LAB_TYPED_DIR") : nil, "LAB_SCRIPT" => lookup}
+  args = engine == :cruby ? [*cmd[0...-1], lookup] : cmd
+  out, err, status = Open3.capture3(env, *args)
+  unless status.success? && out.empty? && err.lines.size == 2 && err.lines.all? { |line| line.include?("has been removed") }
+    abort "#{engine} diagnostic name failed: #{status} #{out} #{err}"
+  end
+  err
+end
+raise "Diagnostic warnings differ" unless warnings.uniq.size == 1
+puts "Diagnostic names and warnings matched"
+
 # Exercise successful resolution, a missing @implements target and recovery.
 script = "#{__dir__}/resolution_probe.rb"
 expected_trace = <<~TRACE

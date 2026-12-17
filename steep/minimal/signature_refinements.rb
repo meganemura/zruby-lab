@@ -16,7 +16,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -46,6 +46,19 @@ module SignatureRefinements
     return ConstructionSignatures.refine(content) if name == "type_construction"
     if LOCATIONS.include?(name)
       content = content.gsub("Location[untyped, untyped]", "Location[bot, bot]")
+    end
+    case name
+    when "typing"
+      content.sub!("def self.summary: (untyped node)", "def self.summary: (Parser::AST::Node node)")
+    when "located_value"
+      content.sub!("def ==: (untyped)", "def ==: (::Steep::_TypePredicate other)")
+    when "ast/types/tuple", "ast/types/union"
+      # The copy drops its location. No operation is performed on the argument.
+      content.sub!("def with_location: (untyped)", "def with_location: (top)")
+    when "ast/types/var"
+      content.sub!("?location: untyped?", "?location: top")
+    when "diagnostic/ruby"
+      content.sub!("def self.const_missing: (Symbol name) -> untyped", "def self.const_missing: (Symbol name) -> singleton(Base)")
     end
     if name == "drivers/vendor"
       content = content.gsub(/(std(?:out|err|in)): untyped/, '\1: IO')

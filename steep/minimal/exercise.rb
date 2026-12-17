@@ -77,6 +77,15 @@ if t.const_defined?(:Var, false)
 end
 if t.const_defined?(:Record, false)
   tuple = t::Tuple.new(types: [var, values.last])
+  # These legacy location arguments are ignored, even for opaque objects.
+  marker = Object.new
+  [tuple, t::Union.new(types: [var, values.last])].each do |original|
+    [nil, marker].each do |location|
+      copy = original.with_location(location)
+      raise unless copy == original && !copy.equal?(original)
+    end
+  end
+  raise unless t::Var.fresh(:Y, location: marker).is_a?(t::Var)
   record = t::Record.new(elements: {x: tuple, y: var}, required_keys: Set[:x])
   raise unless record.required?(:x) && record.optional?(:y)
   [tuple, record].each do |type|

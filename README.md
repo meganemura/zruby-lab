@@ -215,6 +215,12 @@ while 4.1.0.beta3 excludes itself. Both lockfiles listed 24 gem names.
   and `zruby/raise.patch` changes and rebuild before running the checks.
 - Resolve included constants before falling back to Object, retain caller
   locations during qualified constant lookup, and provide ENV.to_hash.
+- Preserve the symbol in `NameError#name` for missing constants raised by
+  the default `Module#const_missing`. This covers unknown Steep diagnostic
+  names. The [patch](zruby/name-error.patch) does not populate the name
+  for other raise sites such as missing methods. For an existing patched
+  checkout, apply `git apply ../../zruby/name-error.patch` inside
+  `.work/zruby` and rebuild before running the checks.
 - Build Psych and RBS against ZRuby. Bind RBS symbols locally to avoid the
   embedded parser's ABI. Forward keyword constructors through Ruby.
   The RBS teardown hook is empty in this revision. The adapter for Psych's
