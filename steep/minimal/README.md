@@ -182,11 +182,16 @@ number and comment for each standalone `#:` line containing the word
 `untyped`. On 212eb6f this gives 176 lines in 48 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
-Across 17 AST type files, 18 equality methods accept `::Object`. This
-allows unrelated values including nil, false and numbers, while checking
-access to type-specific readers after an `is_a?` guard. It excludes direct
-BasicObject subclasses outside Object. The minimal run compares the five
-initial singleton types with unrelated objects through both `==` and `eql?`.
+
+Across 17 AST type files, 18 equality methods use [structural
+interfaces](sig/equality.rbs) for the operation each guard calls.
+Logic::Base reads `class` and the other guards call `is_a?`.
+The [equality probe](equality_probe.rb) exercises both `==` and `eql?`
+with direct BasicObject subclasses that implement only the required
+operation. The previous `::Object` annotations rejected these peers at
+method entry. Steep checks the interfaces statically. In a separate
+runtime probe with a bare BasicObject, ZRuby reached the call to
+`is_a?` and raised NoMethodError there.
 The two comparisons in `ast/types/name.rb` keep their upstream signatures.
 Steep cannot infer the readers `name` and `args` from a class equality test.
 
@@ -313,8 +318,8 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 This uses a [disposable project](check_signatures.rb) per engine with the
 locked collection, SourceIndex, four files with subtyping refinements
 and the 17 AST type files with equality refinements. It checks those
-22 implementations, an [Expand caller](expand_probe.rb) and all 23
-corresponding signatures at error severity. The minimal runtime
+22 implementations, the equality probe, an [Expand caller](expand_probe.rb)
+and all 24 corresponding signatures at error severity. The minimal runtime
 test also checks object identity and the resulting uppercase strings.
 The negative run replaces both `upcase` calls with `even?` in the disposable
 copy and requires two missing-method errors on String and exit status 1.

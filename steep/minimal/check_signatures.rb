@@ -24,6 +24,9 @@ names = %w[index/source_index subtyping/check subtyping/result subtyping/stats d
   end
   files.push(source, sig)
 end
+FileUtils.cp(File.join(__dir__, "sig/equality.rbs"), File.join(dest, "sig"))
+FileUtils.cp(File.join(__dir__, "equality_probe.rb"), File.join(dest, "lib"))
+files.push("lib/equality_probe.rb", "sig/equality.rbs")
 probe = File.read(File.join(__dir__, "expand_probe.rb"))
 probe.gsub!(".upcase", ".even?") if ENV["LAB_CHECK_SIGNATURES"] == "negative"
 File.write(File.join(dest, "lib/expand_probe.rb"), probe)

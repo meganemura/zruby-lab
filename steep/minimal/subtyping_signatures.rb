@@ -7,7 +7,11 @@ module SubtypingSignatures
 
   def self.refine(path, content)
     if EQUALITY.include?(path.delete_prefix("steep/"))
-      return content.gsub("def ==: (untyped other)", "def ==: (::Object other)")
+      original = "def ==: (untyped other)"
+      if path == "steep/ast/types/logic"
+        content = content.sub(original, "def ==: (::Steep::_ClassReader other)")
+      end
+      return content.gsub(original, "def ==: (::Steep::_TypePredicate other)")
     end
     relation = "Relation[::Steep::Subtyping::Relation::_Subject]"
     # Stats counts comparisons of AST types and tests their equality.

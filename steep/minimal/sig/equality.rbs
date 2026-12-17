@@ -1,0 +1,21 @@
+module Steep
+  interface _TypePredicate
+    def is_a?: (Class) -> bool
+  end
+
+  interface _ClassReader
+    def class: () -> Class
+  end
+end
+
+class PredicatePeer < BasicObject
+  def is_a?: (Class) -> bool
+end
+
+class ClassPeer < BasicObject
+  def class: () -> singleton(ClassPeer)
+end
+
+module EqualityProbe
+  def self.run: () -> void
+end
