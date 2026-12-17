@@ -9,7 +9,8 @@ upstream, dest = ARGV
 end
 File.symlink(File.join(upstream, ".gem_rbs_collection"), File.join(dest, ".gem_rbs_collection"))
 files = []
-%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby].each do |name|
+names = %w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby]
+(names + SubtypingSignatures::EQUALITY).each do |name|
   path = "steep/#{name}"
   source = "lib/#{path}.rb"
   sig = "sig/#{path}.rbs"

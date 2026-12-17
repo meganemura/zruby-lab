@@ -179,10 +179,16 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 194 lines in 62 files, down from 274
+`untyped`. On 212eb6f this gives 176 lines in 48 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
-Some methods such as equality checks intentionally accept arbitrary objects.
+Across 17 AST type files, 18 equality methods accept `::Object`. This
+allows unrelated values including nil, false and numbers, while checking
+access to type-specific readers after an `is_a?` guard. It excludes direct
+BasicObject subclasses outside Object. The minimal run compares the five
+initial singleton types with unrelated objects through both `==` and `eql?`.
+The two comparisons in `ast/types/name.rb` keep their upstream signatures.
+Steep cannot infer the readers `name` and `args` from a class equality test.
 
 The [subtyping refinements](subtyping_signatures.rb) replace 48 lines
 containing `untyped`. General results and diagnostics use the existing
@@ -305,9 +311,10 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 ```
 
 This uses a [disposable project](check_signatures.rb) per engine with the
-locked collection, SourceIndex and the four files with subtyping refinements.
-It checks those five implementations, an [Expand caller](expand_probe.rb)
-and all six corresponding signatures at error severity. The minimal runtime
+locked collection, SourceIndex, four files with subtyping refinements
+and the 17 AST type files with equality refinements. It checks those
+22 implementations, an [Expand caller](expand_probe.rb) and all 23
+corresponding signatures at error severity. The minimal runtime
 test also checks object identity and the resulting uppercase strings.
 The negative run replaces both `upcase` calls with `even?` in the disposable
 copy and requires two missing-method errors on String and exit status 1.

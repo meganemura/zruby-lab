@@ -1,7 +1,14 @@
 # Use Relation's declared covariant bound wherever the subject can vary
 # between types, methods, blocks, functions and parameter lists.
 module SubtypingSignatures
+  EQUALITY = %w[any boolean bot class instance intersection literal logic nil proc record self top tuple union var void].map do |name|
+    "ast/types/#{name}"
+  end.freeze
+
   def self.refine(path, content)
+    if EQUALITY.include?(path.delete_prefix("steep/"))
+      return content.gsub("def ==: (untyped other)", "def ==: (::Object other)")
+    end
     relation = "Relation[::Steep::Subtyping::Relation::_Subject]"
     # Stats counts comparisons of AST types and tests their equality.
     if path == "steep/subtyping/stats"

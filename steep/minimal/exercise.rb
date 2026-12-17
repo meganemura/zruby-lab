@@ -32,6 +32,7 @@ end
 atoms = [t::Any, t::Bot, t::Top, t::Void, t::Nil].map do |klass|
   type = klass.instance
   raise unless type.equal?(klass.instance) && type.eql?(type) && type.hash == type.hash
+  [nil, false, 0, "any", Object.new].each { |other| raise if type == other || type.eql?(other) }
   raise unless type.free_variables.empty? && type.each_child.to_a.empty?
   puts [type.to_s, type.level, type.map_type { raise }.to_s].inspect
   type
