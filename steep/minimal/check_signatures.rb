@@ -32,6 +32,7 @@ end
   end
   probe.sub!("character: 6", %q{character: "six"}) if name == "change" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
   if name == "wire" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+    probe.sub!('worker.queue << "work"', "worker.queue << 42")
     probe.sub!("reply&.keys", "reply.keys")
     probe.sub!("session.write({ id: 1, result: nil })", "session.write(42)")
     probe.sub!('"::Worker", 0', '"::Worker", :definition')

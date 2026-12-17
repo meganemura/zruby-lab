@@ -17,6 +17,7 @@ module DatabaseSignatures
 
   def self.messages(content)
     content.sub("diagnostics: Array[untyped]?", "diagnostics: #{DIAGNOSTICS}?")
+           .sub("Array[LSPDiagnostic::json]", DIAGNOSTICS)
            .gsub("(params) -> untyped", "(params) -> { method: String, params: params }")
            .gsub("(String id, params) -> untyped", "(String id, params) -> { method: String, id: String, params: params }")
            .sub("(String id) -> untyped", "(String id) -> { method: String, id: String, params: nil }")

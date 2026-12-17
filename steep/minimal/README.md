@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 28 lines in 7 files, down from 274
+`untyped`. On 212eb6f this gives 24 lines in 5 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -455,14 +455,14 @@ four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry poin
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
 TypeConstruction, Typing, TypeCheckDatabase, CustomMethods, Source, Equatable,
-SignatureChangeDetector, WorkerProcess, CommandSocket, Query and Daemon::Server
-bring the focused check to 67 upstream
+SignatureChangeDetector, WorkerProcess, CommandSocket, Query, Daemon::Server,
+BaseWorker and TypeCheckWorker bring the focused check to 69 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
 [printer](printer_probe.rb), [location](location_probe.rb),
 [change](change_probe.rb), [wire](wire_probe.rb),
 [fingerprint](fingerprint_probe.rb) and [source](source_probe.rb) callers,
-their 76 signatures and a
+their 78 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -484,6 +484,16 @@ and allow nil at end of input. The typecheck handler asserts the parameter
 shape after dispatch. The change code permits nil because a hash lookup
 can miss. The transport probe checks codes 1, 2 and 3 for creation,
 modification and deletion, and verifies response selection and EOF.
+
+BaseWorker uses the same job type for its queue and handler. The queue
+interface ignores the return value of `<<`, as in the Thread::Queue
+signature. After the `respond_to?(:id)` guard, the error path asserts an
+ID reader on the job. TypeCheckWorker specializes the queue to its four
+job classes and asserts the payload shapes after dispatch. Worker results
+use the formatter's diagnostic record before and after serialization.
+The [shutdown probe](worker_probe.rb) keeps one job running while a second
+waits. Both an explicit exit and a closed pipe must allow the first job to
+finish and skip the second.
 
 The [transport probe](transport_probe.rb) sends consecutive frames through
 a pipe and checks non-ASCII paths, nested values, a null result and the
@@ -557,10 +567,11 @@ add a required child in the location probe. It changes one edit column
 from an integer to a string. The wire probe passes a symbolic role where
 the packed code must be an integer, calls `even?` on the request ID and
 passes an integer to the session writer. It also calls `keys` without
-checking whether the reader reached end of input.
+checking whether the reader reached end of input and enqueues an integer
+in a worker specialized for strings.
 The fingerprint probe calls `upcase` on the size of a fingerprint.
 Both engines must report four missing-method errors on String, one each
-on Integer, Parser::AST::Node and the nullable reply, and five argument
+on Integer, Parser::AST::Node and the nullable reply, and six argument
 errors, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.

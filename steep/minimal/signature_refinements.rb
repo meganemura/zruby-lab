@@ -18,7 +18,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[daemon/server drivers/query server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[server/base_worker server/type_check_worker daemon/server drivers/query server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -38,6 +38,16 @@ module SignatureRefinements
   ].freeze
 
   def self.source(path, ruby)
+    if path == "steep/server/base_worker"
+      # After respond_to?(:id), widen Job to its bound before asserting
+      # the reader. Steep cannot resolve Job in an inline assertion here.
+      return ruby.sub("(id = job.id)", "(id = (\n                    (job #: Object\n                    ) #: Object & _Identified\n                  ).id)")
+    end
+    if path == "steep/server/type_check_worker"
+      ruby = ruby.sub("Array[LanguageServer::Protocol::Interface::Diagnostic::json]?", "#{DatabaseSignatures::DIAGNOSTICS}?")
+      return ruby.sub("input = request[:params][:content]", "files = request[:params] #: CustomMethods::FileLoad::params\n          input = files[:content]")
+                 .sub("enqueue_typecheck_job(request[:id], params)", "id = request[:id] #: String\n          enqueue_typecheck_job(id, params)")
+    end
     if path == "steep/daemon/server"
       return ruby.sub("params = request[:params]", "params = request[:params] #: ::Steep::Server::CustomMethods::TypeCheck::params")
     end
@@ -85,6 +95,16 @@ module SignatureRefinements
     when "services/content_change"
       edit = "{ text: String, ?range: #{PrinterSignatures::RANGE}?, ?rangeLength: Integer }"
       content.sub!("def self.from_lsp: (Array[untyped])", "def self.from_lsp: (Array[#{edit}])")
+    when "server/base_worker"
+      content.sub!("class BaseWorker\n", "class BaseWorker[Job < Object = Object]\n      interface _Identified\n        def id: () -> (String | Integer)?\n      end\n")
+      content.sub!("def <<: (A) -> A", "def <<: (A) -> void")
+      content.sub!("_Queue[untyped]", "_Queue[Job]")
+      content.sub!("(untyped job)", "(Job job)")
+      content.sub!("(untyped request)", "(Hash[Symbol, top] request)")
+    when "server/type_check_worker"
+      content.sub!("Array[LSPDiagnostic::json]", DatabaseSignatures::DIAGNOSTICS)
+      content.sub!("< BaseWorker", "< BaseWorker[TypeCheckWorker::job]")
+      content.sub!("(untyped request)", "(Hash[Symbol, top] request)")
     when "daemon/server"
       message = "Hash[Symbol, ::Steep::Server::WorkerProcess::decoded]"
       content.sub!("Hash[Symbol, untyped] params", "::Steep::Server::CustomMethods::TypeCheck::params params")

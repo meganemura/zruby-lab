@@ -4,6 +4,10 @@ module WireProbe
     reply&.keys
   end
 
+  def self.enqueue(worker)
+    worker.queue << "work"
+  end
+
   def self.transport(worker, session)
     worker << { id: 1, method: "check", params: { paths: ["a.rb"] } }
     session.write({ id: 1, result: nil })
