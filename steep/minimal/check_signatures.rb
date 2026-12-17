@@ -11,8 +11,7 @@ File.symlink(File.join(upstream, ".gem_rbs_collection"), File.join(dest, ".gem_r
 files = []
 FileUtils.cp(File.join(__dir__, "sig/rainbow.rbs"), File.join(dest, "sig"))
 files << "sig/rainbow.rbs"
-SignatureRefinements::FILES.each do |name|
-  path = "steep/#{name}"
+SignatureRefinements::FILES.each do |path|
   source = "lib/#{path}.rb"
   sig = "sig/#{path}.rbs"
   FileUtils.mkdir_p(File.dirname(File.join(dest, source)))

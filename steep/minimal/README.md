@@ -235,7 +235,14 @@ ordinary lab libraries to `26/remaining.txt`. At startup on 212eb6f this
 lists 14 editor integration files. Later lazy loads are outside this count.
 
 The generator keeps the startup patch for Listen and Concurrent. It expands
-the log_output accessor into getter and setter signatures. TaggedLogging
+the `log_output` accessor into a getter and three setter overloads for
+IO, StringIO and String paths. The setter opens paths before passing the
+result to `new_logger`, which has two stream overloads. The
+[logging probe](log_contract.rb) checks both loggers, level preservation,
+in-memory capture, append mode, restoration and rejection of an integer
+by the setter. It runs in a separate process under the generated CLI.
+
+TaggedLogging
 forwards arguments to Logger via `...`, so the generated constructor uses
 rest types for the lab's calls. These unions lose the association between
 individual positions or keyword names and their types.
@@ -362,10 +369,10 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 Each engine checks a [disposable project](check_signatures.rb) with the
 locked collection. The [shared signature loader](signature_refinements.rb)
 selects SourceIndex, four subtyping refinements, 26 equality refinements,
-four diagnostic printer files, Init and the Target and Group path checks.
-The focused check covers 38 upstream implementations plus the
+four diagnostic printer files, Init, Target, Group, the Steep entry point
+and TaggedLogging. The focused check covers 40 upstream implementations plus the
 [equality](equality_probe.rb), [Expand](expand_probe.rb)
-and [printer](printer_probe.rb) callers, their 41 signatures and a
+and [printer](printer_probe.rb) callers, their 43 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -501,9 +508,9 @@ in a separate ZRuby process to verify the path contract.
 
 Core tests use a separate copy under `26/unit`. Several upstream tests
 pass partial objects that violate production signatures. The generator
-in [unit.rb](unit.rb) adjusts only annotation comments in 10 of the 130 files in this copy.
+in [unit.rb](unit.rb) adjusts only annotation comments in 8 of the 130 files in this copy.
 Examples include missing worker streams and progress reporters,
-StringIO logging, a nil typing context, symbol keys for AST nodes,
+a nil typing context, symbol keys for AST nodes,
 and a missing node when consuming parameters from `foo()`. A missing annotation
 stops generation. Passing this stage establishes test parity with
 those allowances. It does not establish that every test double meets

@@ -8,6 +8,7 @@ typed = {"LAB_TYPED_DIR" => "#{dir}/cli"}
   "index_contract" => ["index_contract.rb", "Parser::AST::Node"],
   "cli_contract" => ["Steep::CLI#initialize", "Array"],
   "output_contract" => ["Steep::Drivers::DiagnosticPrinter#initialize", "IO"],
+  "log_contract" => ["Steep.log_output=", "IO"],
   "diagnostic_contract" => ["Steep::Expectations::Diagnostic.from_hash", "Hash"]
 }.each do |script, (location, type)|
   probe = typed.merge("LAB_SCRIPT" => "#{__dir__}/#{script}.rb")

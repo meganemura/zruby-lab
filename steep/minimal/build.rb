@@ -200,23 +200,19 @@ def annotate(path, src, sig)
   signatures = {}
   collect(decls, [], signatures, imports)
   if SignatureRefinements::OUTPUTS.include?(path.delete_prefix("steep/"))
-    # ZRuby can check only one named class per union. Keep the static
-    # union for readers and expand each output parameter independently.
     method = path == "steep/subtyping/stats" ? :report_text : :initialize
     scope = signatures.keys.find { |key| key.last == method && key[1] == :instance }
     types = signatures.fetch(scope)
     count = path == "steep/drivers/init" ? 2 : 1
-    count.times do
-      types.replace(types.flat_map do |type|
-        raise "Missing output union in #{path}" unless type.include?("IO | ::StringIO")
-        ["IO", "::StringIO"].map { |output| type.sub("IO | ::StringIO", output) }
-      end)
-    end
+    SignatureRefinements.expand_streams(types, count: count)
   end
   if path == "steep"
     # The RBS accessor is implemented as two explicit singleton methods.
-    signatures[[%w[Steep], :singleton, :log_output]] = ["() -> (IO | String)"]
-    signatures[[%w[Steep], :singleton, :log_output=]] = ["(IO | String) -> (IO | String)"]
+    outputs = SignatureRefinements::LOG_OUTPUTS
+    signatures[[%w[Steep], :singleton, :log_output]] = ["() -> (#{outputs.join(" | ")})"]
+    signatures[[%w[Steep], :singleton, :log_output=]] = outputs.map { |type| "(#{type}) -> #{type}" }
+    logger = signatures.fetch([%w[Steep], :singleton, :new_logger])
+    SignatureRefinements.expand_streams(logger)
   elsif path == "steep/expectations"
     # YAML uses string keys. The formatter uses symbols and can include
     # tags, a code description and related locations in its input.
@@ -233,7 +229,7 @@ def annotate(path, src, sig)
   elsif path == "steep/tagged_logging"
     # initialize(...) forwards to Logger. Steep supplies an IO or a path.
     signatures[[%w[Steep TaggedLogging], :instance, :initialize]] = [
-      "(*IO | String | Numeric | nil, **String | Symbol | Integer | bool | nil | Logger::_Formatter) -> void"
+      "(*IO | ::StringIO | String | Numeric | nil, **String | Symbol | Integer | bool | nil | Logger::_Formatter) -> void"
     ]
   end
   # The upstream Steepfile passes the collection path as a String.
