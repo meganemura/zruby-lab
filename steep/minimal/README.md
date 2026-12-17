@@ -186,8 +186,8 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 137 lines in 36 files, down from 274
-lines in 67 files. This counts readers and overloads separately and omits
+`untyped`. On 212eb6f this gives 133 lines in 35 files, down from 274
+lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
 Across 26 files, 42 equality methods use [structural
@@ -261,17 +261,23 @@ interface. Master#start_type_check accepts two keyword combinations.
 The generated signature retains the common required keyword and makes
 the others optional, losing the constraint on which groups go together.
 
-Four files share output contracts across the CLI and unit trees.
-DiagnosticPrinter, BaseFormatter, Init and Stats accept IO and StringIO.
+Five files share output contracts across the CLI and unit trees.
+DiagnosticPrinter, BaseFormatter, Init, Vendor and Stats accept IO and StringIO.
 The static RBS uses a union. On ZRuby 8e0a0dc, a check with two named
 class operands can be dropped, so the generator emits separate inline
 method overloads for the two streams. Init has four overloads for the
-independent stdout and stderr choices. Reader annotations retain the
+independent stdout and stderr choices. Vendor adds stdin for eight combinations.
+Reader annotations retain the
 union. The runtime check is at method entry.
 
 The [output probe](output_contract.rb) exercises all four combinations,
 constructs a printer with a StringIO and requires an integer output to
 fail in DiagnosticPrinter#initialize.
+
+The [vendor probe](vendor_contract.rb) exercises all eight combinations,
+checks the initial nil directory and false clean flag, then assigns a
+Pathname and true. It checks the deprecation message and successful exit
+before verifying that assigning an Integer to vendor_dir raises TypeError.
 
 Before checking files, the [index probe](index_contract.rb) merges two
 structurally equal constant references and checks that both nodes survive.
@@ -376,11 +382,11 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 Each engine checks a [disposable project](check_signatures.rb) with the
 locked collection. The [shared signature loader](signature_refinements.rb)
 selects SourceIndex, four subtyping refinements, 26 equality refinements,
-four diagnostic printer files, Init, Target, Group, the Steep entry point,
-TaggedLogging and SendArgs. The focused check covers 41 upstream
+four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
+TaggedLogging and SendArgs. The focused check covers 42 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb) and
-[printer](printer_probe.rb) callers, their 45 signatures and a
+[printer](printer_probe.rb) callers, their 46 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -591,8 +597,11 @@ To extend it, append a group to LAYERS in build.rb and exercise the new
 behavior in exercise.rb. Prism locates definitions and the RBS parser
 reads the matching signatures. A missing method signature stops generation.
 SharedInstance uses an instance return type in isolation. TypeName#to_json
-has a local signature because its gem signature is absent. Multiple readers
-are split so each can have its own annotation.
+has a local signature because its gem signature is absent. The generator splits
+multi-field attr_reader and attr_accessor calls so each field gets its own
+annotation. The CLI tree includes 39 writable attributes in 16 files.
+JobsOption declares jobs_count_modifier as a reader in RBS, so the generator
+uses that type for the Ruby accessor.
 
 Compare CRuby on original files with ZRuby on both original files and
 copies with generated `#:` comments. Check stdout, exit status and empty

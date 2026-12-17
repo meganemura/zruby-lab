@@ -3,12 +3,12 @@ require_relative "subtyping_signatures"
 require_relative "printer_signatures"
 
 module SignatureRefinements
-  OUTPUTS = %w[subtyping/stats drivers/init drivers/diagnostic_printer
+  OUTPUTS = %w[subtyping/stats drivers/init drivers/vendor drivers/diagnostic_printer
                drivers/diagnostic_printer/base_formatter].freeze
   PATH_CHECKS = %w[project/target project/group].freeze
   STREAMS = %w[IO ::StringIO].freeze
   LOG_OUTPUTS = (STREAMS + ["String"]).freeze
-  FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby drivers/init] +
+  FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby drivers/init drivers/vendor] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
            %w[tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
@@ -32,6 +32,11 @@ module SignatureRefinements
                     .sub("self.log_output: IO | String", "self.log_output: IO | ::StringIO | String")
     end
     name = path.delete_prefix("steep/")
+    if name == "drivers/vendor"
+      content = content.gsub(/(std(?:out|err|in)): untyped/, '\1: IO')
+                       .sub("vendor_dir: untyped", "vendor_dir: Pathname?")
+                       .sub("clean_before: untyped", "clean_before: bool")
+    end
     content = content.gsub(/\bIO\b/, "(IO | ::StringIO)") if OUTPUTS.include?(name)
     if name == "type_inference/send_args"
       pair = "[Parser::AST::Node, AST::Types::t]"

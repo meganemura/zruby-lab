@@ -49,6 +49,9 @@ def collect(members, scope, signatures, imports)
       signatures[[scope, member.kind, member.name]] = member.overloads.map do |overload|
         overload.method_type.map_type { |type| type.map_type_name { |name, *_| imports.resolve(name) } }.to_s
       end
+    when RBS::AST::Members::AttrAccessor
+      type = member.type.map_type_name { |name, *_| imports.resolve(name) }.to_s
+      signatures[[scope, :accessor, member.name]] = [type]
     when RBS::AST::Members::AttrReader
       type = member.type.map_type_name { |name, *_| imports.resolve(name) }.to_s
       signatures[[scope, :reader, member.name]] = [type]
@@ -106,19 +109,22 @@ class Annotate < Prism::Visitor
   end
 
   def visit_call_node(node)
-    if node.name == :attr_reader
-      # One reader per annotation, including Record's two fields.
+    if [:attr_reader, :attr_accessor].include?(node.name)
+      kind = node.name == :attr_reader ? :reader : :accessor
+      # Each field needs its own annotation.
       (node.location.start_line...node.location.end_line).each { |i| @lines[i] = "" }
       indent = " " * node.location.start_column
       @lines[node.location.start_line - 1] = node.arguments.arguments.map do |arg|
         name = arg.unescaped.to_sym
-        type = @signatures.fetch([@scope, :reader, name]).fetch(0)
+        # JobsOption exposes a writer in Ruby but only a reader in RBS.
+        field = @scope == %w[Steep Drivers Utils JobsOption] && name == :jobs_count_modifier ? :reader : kind
+        type = @signatures.fetch([@scope, field, name]).fetch(0)
         # A reader with no RBS ivar can narrow the inherited return type.
         # ZRuby treats attr_reader annotations as storage declarations.
         if name == :node && @scope.take(3) == %w[Steep Diagnostic Ruby]
           type = @signatures.fetch([%w[Steep Diagnostic Ruby Base], :reader, :node]).first
         end
-        "#{indent}#: #{type}\n#{indent}attr_reader :#{name}\n"
+        "#{indent}#: #{type}\n#{indent}#{node.name} :#{name}\n"
       end.join
     end
     super
@@ -203,7 +209,7 @@ def annotate(path, src, sig)
     method = path == "steep/subtyping/stats" ? :report_text : :initialize
     scope = signatures.keys.find { |key| key.last == method && key[1] == :instance }
     types = signatures.fetch(scope)
-    count = path == "steep/drivers/init" ? 2 : 1
+    count = {"steep/drivers/init" => 2, "steep/drivers/vendor" => 3}.fetch(path, 1)
     SignatureRefinements.expand_streams(types, count: count)
   end
   if path == "steep"
