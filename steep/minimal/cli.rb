@@ -20,6 +20,21 @@ typed = {"LAB_TYPED_DIR" => "#{dir}/cli"}
   puts out unless out.empty?
 end
 
+# Record the depth of method checks without requiring shallow checks forever.
+probe = typed.merge("LAB_SCRIPT" => "#{__dir__}/notification_contract.rb")
+{"array" => "Array", "element" => "Hash", "uri" => "String"}.each do |part, type|
+  out, err, status = Open3.capture3(probe, runner, part)
+  calls = out.scan("Unexpected error reported").size
+  if status.exitstatus == 1 && calls == 1 && err.include?("Steep::Drivers::Check#print_typecheck_result") &&
+     err.include?("expected #{type}, got Integer (TypeError)")
+    puts "Rejected invalid notification #{part}"
+  elsif part != "array" && status.success? && calls == 2 && err.empty?
+    puts "Accepted invalid notification #{part}"
+  else
+    abort "Unexpected notification #{part} result: #{status} #{out} #{err}"
+  end
+end
+
 commands = {
   cruby: ["ruby", "-I#{lab}/.work/steep/lib", "#{lab}/.work/steep/exe/steep"],
   zruby: [runner],

@@ -424,10 +424,28 @@ with ZRuby. These runs check enforcement independently of Steep's static
 diagnostics. The combined case checks both diagnostics with Steep and
 makes no assumption about which error ZRuby would report first.
 
-Five collection cases cover valid stores, four independent type mismatches,
-a nested hash and two mutations through an array. Steep reports all four mismatches in
+Six collection cases cover valid stores, four independent type mismatches,
+a nested hash, two mutations through an array and a record array. Steep reports all four mismatches in
 one run. The ZRuby probes isolate each invalid store in its own process
 to check array elements, hash keys, hash values and a union element type.
+
+The record case checks two invalid appends to an annotated array.
+The [notification probe](notification_contract.rb) in stage 26 separately
+passes existing arrays to Check#print_typecheck_result. A nonempty error
+list makes the driver return before reading any notification. Each process
+first sends a valid array to confirm that it reaches the method body.
+
+| Invalid input | Steep static check on append | ZRuby append | ZRuby method entry |
+| --- | --- | --- | --- |
+| Integer instead of array | N/A | N/A | TypeError |
+| Integer element | ArgumentTypeMismatch | TypeError | Accepted |
+| Integer URI in a hash | ArgumentTypeMismatch | Accepted | Accepted |
+
+These observations are for the patched 8e0a0dc build. The append case
+uses a smaller record with integer diagnostics to run without protocol
+dependencies. The tests require rejection of a non-array argument and a
+non-hash store. They report whether deeper checks occur so future support
+for them can be detected.
 
 The nested case illustrates a difference between checking and execution.
 

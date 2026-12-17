@@ -112,3 +112,28 @@ runner.compare(:outer_only, mutation)
 File.write(file, row.sub('row = {message: "ok"}', '\0 #: Hash[Symbol, String]'))
 runner.compare(:bound_row, mutation)
 execute.call(:bound_row, "expected String, got Integer")
+
+# Reduce the check driver's record to isolate store checks without loading
+# the protocol shims. Steep must point to both bad values.
+records = <<~SOURCE
+  items = [] #: Array[{ uri: String, diagnostics: Array[Integer] }]
+  items << {uri: "file:///example.rb", diagnostics: [1]}
+SOURCE
+bad_uri = 'items << {uri: 42, diagnostics: [1]}' + "\n"
+bad_element = "items << 42\n"
+File.write(file, records + bad_uri + bad_element)
+runner.compare(:records, [
+  [path, 3, 9, 36, "Ruby::ArgumentTypeMismatch"],
+  [path, 4, 9, 11, "Ruby::ArgumentTypeMismatch"]
+])
+File.write(file, records + bad_element)
+execute.call(:record_element, "expected Hash, got Integer")
+File.write(file, records + bad_uri)
+out, err, status = Open3.capture3("#{prefix}/bin/zruby", file)
+if status.success? && out.empty? && err.empty?
+  puts "Record store accepted an integer URI"
+elsif status.exitstatus == 1 && out.empty? && err.include?("expected String, got Integer (TypeError)")
+  puts "Record store rejected an integer URI"
+else
+  raise "Unexpected record store result: #{status} #{out} #{err}"
+end
