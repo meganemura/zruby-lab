@@ -179,10 +179,19 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 242 lines in 65 files, down from 274
+`untyped`. On 212eb6f this gives 196 lines in 63 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 Some methods such as equality checks intentionally accept arbitrary objects.
+
+The [subtyping refinements](subtyping_signatures.rb) replace 46 lines
+containing `untyped`. General results and diagnostics use the existing
+covariant bound `Relation::_Subject`. Statistics track AST type relations.
+The four named failures accept symbols, and unsatisfied constraints use
+the exception's declared readers. A skipped branch always raises when
+asked for a failure path. The Expand helper and constructor share a block
+signature accepting the common subject bound. This loses the helper's
+original per-call subject type, which the pinned callers never inspect.
 
 Starting at stage 19, the generator uses a local
 [SourceIndex signature](sig/source_index.rbs) for the upstream implementation.
@@ -281,6 +290,19 @@ older CLI trees before enabling this mode. The generated Steep entry point
 handles the lazy parser require and takes precedence over the startup copy.
 A probe checks generated file coverage and lazy Ruby33 loading before
 the selected stages run.
+
+To type-check the alternative RBS declarations against their original
+Ruby implementations, run
+
+```sh
+LAB_CHECK_SIGNATURES=1 steep/verify annotated compare-self
+```
+
+This uses a [disposable project](check_signatures.rb) per engine with the
+locked collection, SourceIndex and the four files with subtyping refinements.
+It checks those five implementations and five signatures at error severity.
+The ordinary `compare-self` run still checks the original full checkout.
+The focused run does not cover every inline change in the generator.
 
 The `inline` stage checks a Ruby source with `check "lib", inline: true`
 and a `#: (Integer) -> String` method comment. The input has no separate

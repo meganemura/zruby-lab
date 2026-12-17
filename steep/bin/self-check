@@ -6,9 +6,17 @@ cd "$work/steep"
 if [[ ${LAB_SIGNATURES_READY:-0} != 1 ]]; then
   source "$lab/steep/lib/signatures.sh"
 fi
-if (( $# == 0 )); then set -- --validate=library --severity=error; fi
+if [[ ${LAB_CHECK_SIGNATURES:-0} == 1 ]]; then
+  project=$(mktemp -d "$work/signatures.XXXXXXXX")
+  ruby "$lab/steep/minimal/check_signatures.rb" "$work/steep" "$project"
+  cd "$project"
+  mapfile -t files < check-files
+  set -- --severity=error "${files[@]}" "$@"
+elif (( $# == 0 )); then
+  set -- --validate=library --severity=error
+fi
 if [[ ${REFERENCE:-0} == 1 ]]; then
-  exec ruby -rbundler -Ilib exe/steep check -j1 --no-daemon "$@"
+  exec ruby -rbundler -I"$work/steep/lib" "$work/steep/exe/steep" check -j1 --no-daemon "$@"
 fi
 export LAB_SCRIPT="$lab/steep/lib/self_check.rb"
 exec "$lab/steep/run" check -j1 --no-daemon "$@"

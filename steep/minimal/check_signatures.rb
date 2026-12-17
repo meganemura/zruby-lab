@@ -1,0 +1,26 @@
+# Check the lab's replacement signatures against the original implementations
+# without overwriting any files in the pinned Steep checkout.
+require "fileutils"
+require_relative "subtyping_signatures"
+
+upstream, dest = ARGV
+%w[Steepfile Gemfile Gemfile.lock steep.gemspec rbs_collection.steep.yaml rbs_collection.steep.lock.yaml sig].each do |name|
+  FileUtils.cp_r(File.join(upstream, name), dest)
+end
+File.symlink(File.join(upstream, ".gem_rbs_collection"), File.join(dest, ".gem_rbs_collection"))
+files = []
+%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby].each do |name|
+  path = "steep/#{name}"
+  source = "lib/#{path}.rb"
+  sig = "sig/#{path}.rbs"
+  FileUtils.mkdir_p(File.dirname(File.join(dest, source)))
+  FileUtils.cp(File.join(upstream, source), File.join(dest, source))
+  signature = File.join(dest, sig)
+  if name == "index/source_index"
+    FileUtils.cp(File.join(__dir__, "sig/source_index.rbs"), signature)
+  else
+    File.write(signature, SubtypingSignatures.refine(path, File.read(signature)))
+  end
+  files.push(source, sig)
+end
+File.open(File.join(dest, "check-files"), "w") { |f| f.puts(files) }
