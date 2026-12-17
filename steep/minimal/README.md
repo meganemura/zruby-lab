@@ -186,7 +186,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 133 lines in 35 files, down from 274
+`untyped`. On 212eb6f this gives 129 lines in 34 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -383,16 +383,24 @@ Each engine checks a [disposable project](check_signatures.rb) with the
 locked collection. The [shared signature loader](signature_refinements.rb)
 selects SourceIndex, four subtyping refinements, 26 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
-TaggedLogging and SendArgs. The focused check covers 42 upstream
+TaggedLogging, SendArgs, Check, Expectations and LSPFormatter.
+The focused check covers 45 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb) and
-[printer](printer_probe.rb) callers, their 46 signatures and a
+[printer](printer_probe.rb) callers, their 49 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
 The [printer signatures](printer_signatures.rb) specify a range with line
 and character coordinates, integer severity, message text and an optional
-string or integer code. The abstract formatter declares `print` but has no
+string or integer code. They also allow a code description, tags and
+related locations. The generated tree and focused project both replace two
+local type comments. Check reads an array of records with a string URI and
+a diagnostic array. LSPFormatter builds diagnostics with a required integer
+severity. Expectations returns the same record shape from `to_lsp`.
+The upstream checkout stays unchanged. These nested field checks are static.
+
+The abstract formatter declares `print` but has no
 Ruby body, so the six refined declarations produce five inline annotations.
 Both output formats receive empty messages with a missing or numeric code.
 An empty message splits into no lines. The focused check allows a nil
@@ -401,8 +409,9 @@ is local to the disposable project.
 
 The negative run calls `even?` on both strings in the Expand probe and
 on the first element of an indexed keyword pair in the disposable copy.
-It requires two missing-method errors on String, one on Parser::AST::Node
-and exit status 1.
+It also replaces the printer probe's URI with an integer. Both engines must
+report two missing-method errors on String, one on Parser::AST::Node and
+one argument error for the notification, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.
 

@@ -14,4 +14,14 @@ module PrinterProbe
       output.puts if style == "github"
     end
   end
+
+  def self.check_notifications(driver, project)
+    driver.print_result(project: project, notifications: [{
+      uri: "file:///example.rb",
+      diagnostics: [{
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+        severity: 1, message: "example"
+      }]
+    }])
+  end
 end

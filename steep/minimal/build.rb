@@ -189,6 +189,7 @@ end
 
 def annotate(path, src, sig)
   return [src, 0] if path == "steep/version"
+  src = PrinterSignatures.annotate(path, src)
   content = SignatureRefinements.read(path, sig)
   # The isolated UseMap has no declarations for wildcard expansion.
   if path == "steep/drivers/utils/driver_helper"
@@ -230,7 +231,6 @@ def annotate(path, src, sig)
     signatures[[scope, :singleton, :from_hash]] = ["(#{yaml}) -> Diagnostic"]
     signatures[[scope, :singleton, :from_lsp]] = ["(#{input}) -> Diagnostic"]
     signatures[[scope, :instance, :to_hash]] = ["() -> #{yaml}"]
-    signatures[[scope, :instance, :to_lsp]] = ["() -> Hash[Symbol, String | Integer | #{range}]"]
     signatures[[scope, :instance, :sort_key]] = ["() -> [Integer, Integer, Integer, Integer, String, Symbol, String]"]
   elsif path == "steep/tagged_logging"
     # initialize(...) forwards to Logger. Steep supplies an IO or a path.

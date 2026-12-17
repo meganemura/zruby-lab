@@ -23,8 +23,9 @@ for engine in cruby zruby; do
     if (( status != 1 )) ||
         [[ $(grep -Fc 'Type `::String` does not have method `even?`' "$out/$engine.out") != 2 ]] ||
         [[ $(grep -Fc 'Type `::Parser::AST::Node` does not have method `even?`' "$out/$engine.out") != 1 ]] ||
-        ! grep -Fxq 'Detected 3 problems from 2 files' "$out/$engine.out"; then
-      echo "Expected two String errors and one node error. See $out/$engine.out" >&2
+        ! grep -Eq '^lib/printer_probe.rb:.*Cannot pass a value of type' "$out/$engine.out" ||
+        ! grep -Fxq 'Detected 4 problems from 3 files' "$out/$engine.out"; then
+      echo "Expected two String errors, one node error and one notification error. See $out/$engine.out" >&2
       exit 1
     fi
   elif (( $# == 0 )); then

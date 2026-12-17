@@ -15,7 +15,8 @@ SignatureRefinements::FILES.each do |path|
   source = "lib/#{path}.rb"
   sig = "sig/#{path}.rbs"
   FileUtils.mkdir_p(File.dirname(File.join(dest, source)))
-  FileUtils.cp(File.join(upstream, source), File.join(dest, source))
+  ruby = File.read(File.join(upstream, source))
+  File.write(File.join(dest, source), PrinterSignatures.annotate(path, ruby))
   signature = File.join(dest, sig)
   File.write(signature, SignatureRefinements.read(path, signature))
   files.push(source, sig)
@@ -25,6 +26,7 @@ end
   sig = name == "equality" ? "sig/equality.rbs" : "sig/#{name}_probe.rbs"
   probe = File.read(File.join(__dir__, source))
   probe.gsub!(".upcase", ".even?") if name == "expand" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+  probe.sub!(%q{uri: "file:///example.rb"}, "uri: 42") if name == "printer" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
   probe.sub!("pair[0].type", "pair[0].even?") if name == "keyword" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
   File.write(File.join(dest, "lib", source), probe)
   FileUtils.cp(File.join(__dir__, sig), File.join(dest, "sig"))
