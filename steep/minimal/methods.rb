@@ -1,3 +1,5 @@
+require_relative "keyword_probe"
+
 gem "parser", "3.3.14.0" if RUBY_ENGINE == "ruby"
 require "parser/ruby33"
 
@@ -103,6 +105,7 @@ module MethodChecks
         when Steep::TypeInference::SendArgs::PositionalArgs::NodeParamPair
           pairs << [arg.node, arg.param.type]
         when Steep::TypeInference::SendArgs::KeywordArgs::ArgTypePairs
+          KeywordProbe.check(arg)
           pairs.concat(arg.pairs)
         end
       end

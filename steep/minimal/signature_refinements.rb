@@ -10,7 +10,7 @@ module SignatureRefinements
   LOG_OUTPUTS = (STREAMS + ["String"]).freeze
   FILES = (%w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby drivers/init] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           ["tagged_logging"]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -33,7 +33,11 @@ module SignatureRefinements
     end
     name = path.delete_prefix("steep/")
     content = content.gsub(/\bIO\b/, "(IO | ::StringIO)") if OUTPUTS.include?(name)
-    if PATH_CHECKS.include?(name)
+    if name == "type_inference/send_args"
+      pair = "[Parser::AST::Node, AST::Types::t]"
+      content.gsub("pairs: Array[untyped]", "pairs: Array[#{pair}]")
+             .sub("def []: (Integer index) -> untyped", "def []: (Integer index) -> #{pair}?")
+    elsif PATH_CHECKS.include?(name)
       # Group delegates to Pattern#=~, which converts strings to Pathname.
       %w[source signature inline_source].each do |kind|
         method = "def possible_#{kind}_file?:"

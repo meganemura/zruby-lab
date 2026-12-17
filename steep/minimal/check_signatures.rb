@@ -20,11 +20,12 @@ SignatureRefinements::FILES.each do |path|
   File.write(signature, SignatureRefinements.read(path, signature))
   files.push(source, sig)
 end
-%w[equality printer expand].each do |name|
+%w[equality printer expand keyword].each do |name|
   source = "#{name}_probe.rb"
   sig = name == "equality" ? "sig/equality.rbs" : "sig/#{name}_probe.rbs"
   probe = File.read(File.join(__dir__, source))
   probe.gsub!(".upcase", ".even?") if name == "expand" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+  probe.sub!("pair[0].type", "pair[0].even?") if name == "keyword" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
   File.write(File.join(dest, "lib", source), probe)
   FileUtils.cp(File.join(__dir__, sig), File.join(dest, "sig"))
   files.push("lib/#{source}", sig)

@@ -22,8 +22,9 @@ for engine in cruby zruby; do
   if [[ ${LAB_CHECK_SIGNATURES:-0} == negative ]]; then
     if (( status != 1 )) ||
         [[ $(grep -Fc 'Type `::String` does not have method `even?`' "$out/$engine.out") != 2 ]] ||
-        ! grep -Fxq 'Detected 2 problems from 1 file' "$out/$engine.out"; then
-      echo "Expected two String errors in the Expand probe. See $out/$engine.out" >&2
+        [[ $(grep -Fc 'Type `::Parser::AST::Node` does not have method `even?`' "$out/$engine.out") != 1 ]] ||
+        ! grep -Fxq 'Detected 3 problems from 2 files' "$out/$engine.out"; then
+      echo "Expected two String errors and one node error. See $out/$engine.out" >&2
       exit 1
     fi
   elif (( $# == 0 )); then

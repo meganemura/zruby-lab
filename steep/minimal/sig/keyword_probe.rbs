@@ -1,0 +1,3 @@
+module KeywordProbe
+  def self.check: (Steep::TypeInference::SendArgs::KeywordArgs::ArgTypePairs) -> void
+end

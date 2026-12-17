@@ -94,6 +94,13 @@ constructs ArgumentTypeMismatch for failures. The full expression inference
 pipeline is outside this stage. Compare codes, messages, failed relations,
 source text and columns across all three variants.
 
+Keyword argument pairs hold a parser node and its expected AST type.
+The [keyword probe](keyword_probe.rb) checks that indexing returns the
+stored pair and that out-of-bounds lookups in either direction return nil.
+The positional argument consumer keeps a required node in the CLI.
+When an argument is unexpected, the diagnostic path reads `node.type`.
+Only the unit fixture for empty calls allows a missing node.
+
 SendArgs implements two RBS readers as ordinary methods. Generated signatures
 use the declared reader types. For diagnostic subclasses, ZRuby requires the
 same storage type for @node as in Base, so their generated reader contracts
@@ -179,7 +186,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 140 lines in 37 files, down from 274
+`untyped`. On 212eb6f this gives 137 lines in 36 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -369,10 +376,11 @@ LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 Each engine checks a [disposable project](check_signatures.rb) with the
 locked collection. The [shared signature loader](signature_refinements.rb)
 selects SourceIndex, four subtyping refinements, 26 equality refinements,
-four diagnostic printer files, Init, Target, Group, the Steep entry point
-and TaggedLogging. The focused check covers 40 upstream implementations plus the
-[equality](equality_probe.rb), [Expand](expand_probe.rb)
-and [printer](printer_probe.rb) callers, their 43 signatures and a
+four diagnostic printer files, Init, Target, Group, the Steep entry point,
+TaggedLogging and SendArgs. The focused check covers 41 upstream
+implementations plus the [equality](equality_probe.rb),
+[Expand](expand_probe.rb), [keyword](keyword_probe.rb) and
+[printer](printer_probe.rb) callers, their 45 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -385,8 +393,10 @@ An empty message splits into no lines. The focused check allows a nil
 header because Rainbow 3.1.1 calls `to_s` on its argument. The overload
 is local to the disposable project.
 
-The negative run replaces both `upcase` calls with `even?` in the disposable
-copy and requires two missing-method errors on String and exit status 1.
+The negative run calls `even?` on both strings in the Expand probe and
+on the first element of an indexed keyword pair in the disposable copy.
+It requires two missing-method errors on String, one on Parser::AST::Node
+and exit status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.
 
