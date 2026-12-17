@@ -12,6 +12,37 @@ class ClassPeer < BasicObject
 end
 
 module EqualityProbe
+  def self.arguments
+    node = Parser::AST::Node.new(:arg, [:x])
+    type = Steep::AST::Types::Any.instance
+    param = Steep::Interface::Function::Params::PositionalParams::Required.new(type)
+    reader = ClassPeer.new
+    values = [
+      Steep::TypeInference::SendArgs::PositionalArgs::NodeParamPair.new(node: node, param: param),
+      Steep::TypeInference::SendArgs::PositionalArgs::NodeTypePair.new(node: node, type: type),
+      Steep::TypeInference::SendArgs::PositionalArgs::SplatArg.new(node: node),
+      Steep::TypeInference::SendArgs::PositionalArgs::UnexpectedArg.new(node: node),
+      Steep::TypeInference::SendArgs::PositionalArgs::MissingArg.new(params: nil),
+      Steep::TypeInference::SendArgs::KeywordArgs::ArgTypePairs.new(pairs: [[node, type]]),
+      Steep::TypeInference::SendArgs::KeywordArgs::SplatArg.new(node: node),
+      Steep::TypeInference::SendArgs::KeywordArgs::UnexpectedKeyword.new(keyword: :x, node: node),
+      Steep::TypeInference::SendArgs::KeywordArgs::MissingKeyword.new(keywords: Set[:x]),
+      Steep::TypeInference::SendArgs::BlockPassArg.new(node: nil, block: nil)
+    ]
+    values.each do |value|
+      raise if value == reader || value.eql?(reader)
+      copy = value.dup
+      raise unless value == copy && value.eql?(copy) && value.hash == copy.hash
+    end
+    raise unless values.uniq.size == values.size
+    splat = Steep::TypeInference::SendArgs::PositionalArgs::SplatArg.new(node: node)
+    other = Steep::TypeInference::SendArgs::KeywordArgs::SplatArg.new(node: node)
+    raise if splat == other || other.eql?(splat)
+    left = Steep::TypeInference::SendArgs::KeywordArgs::UnexpectedKeyword.new(keyword: :x, node: node)
+    right = Steep::TypeInference::SendArgs::KeywordArgs::UnexpectedKeyword.new(keyword: :y, node: node)
+    raise if left == right || left.eql?(right)
+  end
+
   def self.guarded
     reader = ClassPeer.new
     name = RBS::TypeName.new(name: :Demo, namespace: RBS::Namespace.root)

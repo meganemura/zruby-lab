@@ -26,7 +26,20 @@ t = Steep::AST::Types
 if files.include?("steep/ast/types/logic")
   require_relative "equality_probe"
   EqualityProbe.run
-  EqualityProbe.guarded if files.include?("steep/source")
+  if files.include?("steep/source")
+    EqualityProbe.arguments
+    EqualityProbe.guarded
+    # Intentionally outside the static _ClassReader contract.
+    missing = Steep::TypeInference::SendArgs::PositionalArgs::MissingArg.new(params: nil)
+    [:==, :eql?].each do |operation|
+      begin
+        missing.public_send(operation, BasicObject.new)
+        raise "expected a missing class reader"
+      rescue NoMethodError => error
+        raise unless error.message.include?("class")
+      end
+    end
+  end
 end
 # Negative control in a separate process. A fatal contract error is not
 # rescuable, so it must never be part of the parity run.

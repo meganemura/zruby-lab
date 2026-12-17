@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 43 lines in 13 files, down from 274
+`untyped`. On 212eb6f this gives 41 lines in 12 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -214,6 +214,16 @@ each read after that guard uses an explicit `#: instance` assertion on the
 receiver. This assumes the peer reports its real class. The probe checks
 rejection of a class-only peer and equality with a duplicate for all five
 comparisons starting at stage 19.
+
+The shared Equatable module also accepts `_ClassReader` for both `==` and
+`eql?`. Its generated copy asserts `::Object` only when reading instance
+variables after the class check. This assumes a truthful class reader on
+the ten SendArgs classes that include the module. Stage 19 and later check
+all ten against a class-only peer and a duplicate with the same hash.
+Positional and keyword splats with identical fields must compare unequal,
+as must two unexpected keywords with different names. Outside the static
+contract, both comparisons with a bare BasicObject must raise NoMethodError
+for the missing class reader.
 
 The [subtyping refinements](subtyping_signatures.rb) replace 55 lines
 containing `untyped`. General results and diagnostics use the existing
@@ -444,14 +454,14 @@ selects SourceIndex, four subtyping refinements, 28 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
-TypeConstruction, Typing, TypeCheckDatabase, CustomMethods, Source and SignatureChangeDetector
-bring the focused check to 62 upstream
+TypeConstruction, Typing, TypeCheckDatabase, CustomMethods, Source, Equatable
+and SignatureChangeDetector bring the focused check to 63 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
 [printer](printer_probe.rb), [location](location_probe.rb),
 [change](change_probe.rb), [wire](wire_probe.rb),
 [fingerprint](fingerprint_probe.rb) and [source](source_probe.rb) callers,
-their 71 signatures and a
+their 72 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 

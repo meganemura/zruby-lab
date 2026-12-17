@@ -18,7 +18,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -32,6 +32,9 @@ module SignatureRefinements
   end
 
   def self.source(path, ruby)
+    if path == "steep/equatable"
+      return ruby.sub("other.instance_variable_get", "(other #: ::Object\n          ).instance_variable_get")
+    end
     if SubtypingSignatures::CLASS_GUARDS.include?(path.delete_prefix("steep/"))
       # Only narrow field reads on the right of the exact-class guard.
       return ruby.gsub(/other\.class == self\.class &&(?:\n +other\.[^\n]+)+/) do |comparison|
@@ -65,6 +68,8 @@ module SignatureRefinements
     when "services/content_change"
       edit = "{ text: String, ?range: #{PrinterSignatures::RANGE}?, ?rangeLength: Integer }"
       content.sub!("def self.from_lsp: (Array[untyped])", "def self.from_lsp: (Array[#{edit}])")
+    when "equatable"
+      content.gsub!("(untyped other)", "(::Steep::_ClassReader other)")
     when "source"
       content.sub!("def string_value: (untyped token) -> untyped", "def string_value: ([String, ::Parser::Source::Range] token) -> String")
     when "typing"
