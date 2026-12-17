@@ -186,7 +186,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 96 lines in 27 files, down from 274
+`untyped`. On 212eb6f this gives 83 lines in 27 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -212,6 +212,21 @@ by TypeConstruction. MethodReturnTypeAnnotationMismatch receives the
 declared return type in `method_type`, the annotated return type and the
 subtyping result. UnexpectedDynamicMethod receives an RBS type name and
 a method symbol. Both constructors take a parser node.
+
+The [TypeConstruction signatures](construction_signatures.rb) cover the
+constructor, context changes, calls, splats, literals and type conversions.
+Two overloads of `eliminate_vars` preserve the distinction between a method
+type and an AST type. The [runtime probe](construction_contract.rb) checks
+multiple assignment targets, a block returning a Pair, and rejection of an
+integer in place of a parser node. ClassModuleMismatch can receive an
+unresolved name. MethodReturnTypeAnnotationMismatch re-reads an optional
+annotation in a block, so its annotation field also allows nil.
+
+Two TypeConstruction annotations still contain `untyped`. The caller of
+`with_method_constr` uses safe navigation for the receiver type, while
+the resulting context requires a type. The resolver behind `absolute_name`
+may return nil, but its caller passes the result to predicates declared
+to require a type name. The overlay leaves both boundaries open.
 
 The [statistics report](sig/stats_report.rbs) describes cache counters,
 optional memory usage and ranked arrays. Rounded timings use the
@@ -385,10 +400,10 @@ selects SourceIndex, four subtyping refinements, 26 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
-The focused check covers 54 upstream
+TypeConstruction brings the focused check to 55 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
-[printer](printer_probe.rb) and [location](location_probe.rb) callers, their 59 signatures and a
+[printer](printer_probe.rb) and [location](location_probe.rb) callers, their 60 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 

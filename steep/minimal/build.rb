@@ -264,12 +264,6 @@ def annotate(path, src, sig)
     # LogicTypeInterpreter looks up nil for a call with an implicit receiver.
     signatures.fetch([%w[Steep TypeInference TypeEnv], :instance, :[]]) << "(nil) -> nil"
   end
-  if path == "steep/type_construction"
-    # The class or module name may be unresolved.
-    signatures.fetch([%w[Steep TypeConstruction], :instance, :implement_module]).each do |sig|
-      sig.sub!("module_name: RBS::TypeName,", "module_name: RBS::TypeName?,")
-    end
-  end
   signatures[[%w[Steep Server ChangeBuffer], :reader, :mutex]] ||= ["Mutex"] if path == "steep/server/change_buffer"
   if path == "steep/server/master"
     signatures[[%w[Steep Server Master ReceiveMessageJob], :instance, :response?]] ||=

@@ -36,11 +36,16 @@ module SubtypingSignatures
     content = content.gsub("Relation[untyped]", relation)
     case path
     when "steep/diagnostic/ruby"
+      # A class or module name may be unresolved, even with @implements.
+      content.sub!(/^      class ClassModuleMismatch < Base\n.*?^      end$/m) do |declaration|
+        declaration.gsub("name: RBS::TypeName", "name: RBS::TypeName?")
+      end
       # TypeConstruction passes the two return types, not the full method signature.
       fields = {
         "node" => "Parser::AST::Node",
         "method_type" => "AST::Types::t",
-        "annotation_type" => "AST::Types::t",
+        # The diagnostic re-reads the optional annotation inside a block.
+        "annotation_type" => "AST::Types::t?",
         "result" => "Subtyping::Result::Base",
         "module_name" => "RBS::TypeName",
         "method_name" => "Symbol"

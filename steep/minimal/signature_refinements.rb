@@ -1,4 +1,5 @@
 # Keep generation and the disposable static check on the same signatures.
+require_relative "construction_signatures"
 require_relative "subtyping_signatures"
 require_relative "printer_signatures"
 
@@ -15,7 +16,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -37,6 +38,7 @@ module SignatureRefinements
                     .sub("self.log_output: IO | String", "self.log_output: IO | ::StringIO | String")
     end
     name = path.delete_prefix("steep/")
+    return ConstructionSignatures.refine(content) if name == "type_construction"
     if LOCATIONS.include?(name)
       content = content.gsub("Location[untyped, untyped]", "Location[bot, bot]")
     end
