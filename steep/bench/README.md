@@ -34,6 +34,43 @@ First-use downloads are outside the timed region.
 It compares diagnostics, logs and status using the normal self-check rules.
 This single observation is less stable than the repeated samples.
 
+## Measuring standalone annotations on matching source
+
+```sh
+SAMPLES=4 steep/bin/bench annotations check bulk edit
+```
+
+Leave `LAB_TYPED_DIR`, `LAB_FAST_LOAD` and `ZRUBY_RELAXED` unset. This
+generates the stage 26 CLI once and reports generation time separately.
+The [control](control.rb) copies the same Ruby files and replaces each
+standalone `#:` with `#.`, preserving byte offsets, line numbers, split
+readers and trailing comments. Before timing, a [probe](contract.rb)
+passes an integer to a constructor expecting an array. Only the annotated
+arm must raise a contract error. Each CLI configuration runs in each of
+the four launch positions once across four measured rounds. The edit
+case runs batches inside one service per configuration.
+
+A Linux x86-64 run with CRuby 3.4.6, patched ZRuby 8e0a0dc and Steep
+212eb6f used the 130-file overlay from lab revision 8baed8e. Generation
+took 0.549 seconds with dependencies already built. The two generated
+trees differed only at 2,864 comment markers. Median wall times after
+one warmup per configuration were as follows.
+
+| Case | CRuby | ZRuby | ZRuby control | ZRuby annotated | Annotated / control |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One-file check | 950.844 ms | 4,290.471 ms | 4,204.592 ms | 4,262.298 ms | 1.014x |
+| 100-file check | 1,288.987 ms | 5,195.148 ms | 4,993.544 ms | 5,283.698 ms | 1.058x |
+| Edit and recheck | 0.634 ms | 2.040 ms | 1.883 ms | 1.932 ms | 1.026x |
+
+The annotated medians were higher in all three comparisons against the
+control. Four samples per configuration are too few to establish a
+stable overhead. Fresh checks include annotation parsing and startup.
+The edit case excludes startup but loads only the service's dependencies.
+A separate run of `SAMPLES=31 steep/bin/bench annotations edit` yielded
+0.618 ms for CRuby, 1.975 ms for ordinary ZRuby, 1.873 ms for the control
+and 2.081 ms with annotations (1.111x control). These are 31 batches
+of 20 edits per service, all sharing the same process within each arm.
+
 ## Comparing the annotated CLI
 
 Run `MINIMAL_CLI=1 steep/bin/minimal 26` first. Use the directory printed

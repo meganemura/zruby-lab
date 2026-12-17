@@ -16,7 +16,21 @@ commands = {
   cruby: [RbConfig.ruby, "-I", "#{upstream}/lib", "#{upstream}/exe/steep"],
   zruby: ["#{lab}/steep/run"]
 }
-if (typed = ENV.delete("LAB_TYPED_DIR"))
+if ARGV.delete("annotations")
+  require_relative "control"
+  raise "Unset LAB_TYPED_DIR to generate a fresh overlay" if ENV["LAB_TYPED_DIR"]
+  start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  system({"MINIMAL_CLI" => "1"}, RbConfig.ruby, File.join(lab, "steep/minimal/build.rb"),
+         upstream, out, "26", chdir: lab, exception: true)
+  puts "Overlay generation: %.3f s" % (Process.clock_gettime(Process::CLOCK_MONOTONIC) - start)
+  typed = File.join(out, "26/cli")
+  control = AnnotationControl.build(typed, File.join(out, "control"))
+  AnnotationControl.verify(commands.fetch(:zruby), typed, control)
+  commands[:control] = [{"LAB_TYPED_DIR" => control}, *commands.fetch(:zruby)]
+else
+  typed = ENV.delete("LAB_TYPED_DIR")
+end
+if typed
   typed = File.expand_path(typed)
   raise "Expected a generated CLI directory" unless File.file?("#{typed}/steep/cli.rb")
   commands[:typed] = [{"LAB_TYPED_DIR" => typed}, *commands.fetch(:zruby)]
@@ -77,8 +91,7 @@ File.open("#{out}/timings.tsv", "w") do |log|
                [*cmd[0...-1], script]
              else
                env = {"LAB_SCRIPT" => script}
-               env["LAB_TYPED_DIR"] = typed if engine == :typed
-               [env, *commands.fetch(:zruby)]
+               engine == :zruby ? [env, *cmd] : [cmd.first.merge(env), *cmd.drop(1)]
              end
       stdout, stderr, status = Open3.capture3(*args, chdir: fixture)
       File.binwrite("#{out}/edit.#{engine}.err", stderr)
