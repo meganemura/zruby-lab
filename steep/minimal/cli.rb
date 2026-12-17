@@ -1,4 +1,5 @@
 require "open3"
+require_relative "query_fixture"
 
 dir = File.expand_path(ARGV.fetch(0))
 lab = File.expand_path("../..", __dir__)
@@ -91,6 +92,11 @@ logs = commands.keys.map do |engine|
 end
 raise "Resolution logs differ" unless logs.uniq.size == 1
 puts "Method receiver and name resolution matched"
+
+commands.each do |engine, command|
+  QueryFixture.run(command, engine == :typed ? typed : {"LAB_TYPED_DIR" => nil})
+  puts "#{engine} query requests and JSONL matched"
+end
 
 subset = File.read("#{dir}/typed.out")
 [

@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 35 lines in 9 files, down from 274
+`untyped`. On 212eb6f this gives 34 lines in 8 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -455,16 +455,26 @@ four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry poin
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
 TypeConstruction, Typing, TypeCheckDatabase, CustomMethods, Source, Equatable,
-SignatureChangeDetector, WorkerProcess and CommandSocket bring the focused
-check to 65 upstream
+SignatureChangeDetector, WorkerProcess, CommandSocket and Query bring the
+focused check to 66 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
 [printer](printer_probe.rb), [location](location_probe.rb),
 [change](change_probe.rb), [wire](wire_probe.rb),
 [fingerprint](fingerprint_probe.rb) and [source](source_probe.rb) callers,
-their 74 signatures and a
+their 75 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
+
+The [query fixture](query_fixture.rb) runs the CLI against a temporary UNIX
+socket for each engine. A scripted peer checks the request ID, method and
+parameters, including absolute paths and zero-based hover coordinates.
+The fixture checks exact JSONL for a file awaiting diagnostics, a non-ASCII
+diagnostic, an empty definition list and a null hover result. Removing the
+socket checks stderr and exit status 1. The fixture does not run a daemon.
+The generated Query driver annotates each local request separately and
+uses the recursive decoded JSON type for the response. The diagnostics
+branch asserts the existing query result type.
 
 The [transport probe](transport_probe.rb) sends consecutive frames through
 a pipe and checks non-ASCII paths, nested values, a null result and the

@@ -18,7 +18,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[drivers/query server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -31,7 +31,21 @@ module SignatureRefinements
     end
   end
 
+  QUERY_PARAMS = [
+    "{ textDocument: { uri: String }, position: #{PrinterSignatures::POSITION} }",
+    "Server::CustomMethods::Query__Definition::params",
+    "Server::CustomMethods::Query__Diagnostics::params"
+  ].freeze
+
   def self.source(path, ruby)
+    if path == "steep/drivers/query"
+      params = QUERY_PARAMS.each
+      ruby = ruby.gsub(/^( +)request = \{/) do |line|
+        "#{$1}# @type var request: { id: String, method: String, params: #{params.next} }\n#{line}"
+      end
+      return ruby.sub("result = nil #: untyped", "result = nil #: ::Steep::Server::WorkerProcess::decoded")
+                 .sub("#: Array[{ uri: String, diagnostics: Array[untyped]? }]?", "#: Server::CustomMethods::Query__Diagnostics::result?")
+    end
     if path == "steep/equatable"
       return ruby.sub("other.instance_variable_get", "(other #: ::Object\n          ).instance_variable_get")
     end
@@ -68,6 +82,9 @@ module SignatureRefinements
     when "services/content_change"
       edit = "{ text: String, ?range: #{PrinterSignatures::RANGE}?, ?rangeLength: Integer }"
       content.sub!("def self.from_lsp: (Array[untyped])", "def self.from_lsp: (Array[#{edit}])")
+    when "drivers/query"
+      content.sub!("(Hash[Symbol, untyped] request) -> untyped",
+                   "({ id: String, method: String, params: #{QUERY_PARAMS.join(" | ")} } request) -> Server::WorkerProcess::decoded")
     when "server/worker_process"
       content.sub!("      def <<: (untyped message)", <<~RBS.lines.map { |line| "      #{line}" }.join.chomp)
         type decoded = nil | bool | Integer | Float | String | Array[decoded] | Hash[Symbol, decoded]
