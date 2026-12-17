@@ -1,0 +1,5 @@
+# Rainbow 3.1.1 converts its argument with to_s, including a missing header.
+class Object
+  private def Rainbow: (String?) -> Rainbow::Presenter
+                     | ...
+end

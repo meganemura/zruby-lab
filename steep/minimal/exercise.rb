@@ -204,3 +204,8 @@ end
 if defined?(Steep::Interface::TypeParam)
   require_relative "inheritance"
 end
+
+if defined?(Steep::Drivers::DiagnosticPrinter)
+  require_relative "printer_probe"
+  PrinterProbe.run($stdout)
+end

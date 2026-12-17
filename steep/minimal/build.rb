@@ -1,7 +1,7 @@
 # Assemble a fresh subset without putting the full checkout on the load path.
 require "fileutils"
 require_relative "prepare_project"
-require_relative "subtyping_signatures"
+require_relative "signature_refinements"
 $LOAD_PATH.unshift File.join(Gem::Specification.find_by_name("prism", "2.3.0").full_gem_path, "lib")
 gem "rbs", "4.3.0"
 require "rbs"
@@ -182,9 +182,8 @@ def selected_diagnostics(src, level)
 end
 
 def annotate(path, src, sig)
-  sig = File.join(__dir__, "sig/source_index.rbs") if path == "steep/index/source_index"
   return [src, 0] if path == "steep/version"
-  content = SubtypingSignatures.refine(path, File.read(sig))
+  content = SignatureRefinements.read(path, sig)
   # The isolated UseMap has no declarations for wildcard expansion.
   if path == "steep/drivers/utils/driver_helper"
     # Resolve the transport constants used by DriverHelper.

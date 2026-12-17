@@ -1,7 +1,7 @@
 # Check the lab's replacement signatures against the original implementations
 # without overwriting any files in the pinned Steep checkout.
 require "fileutils"
-require_relative "subtyping_signatures"
+require_relative "signature_refinements"
 
 upstream, dest = ARGV
 %w[Steepfile Gemfile Gemfile.lock steep.gemspec rbs_collection.steep.yaml rbs_collection.steep.lock.yaml sig].each do |name|
@@ -9,27 +9,25 @@ upstream, dest = ARGV
 end
 File.symlink(File.join(upstream, ".gem_rbs_collection"), File.join(dest, ".gem_rbs_collection"))
 files = []
-names = %w[index/source_index subtyping/check subtyping/result subtyping/stats diagnostic/ruby]
-(names + SubtypingSignatures::EQUALITY).each do |name|
+FileUtils.cp(File.join(__dir__, "sig/rainbow.rbs"), File.join(dest, "sig"))
+files << "sig/rainbow.rbs"
+SignatureRefinements::FILES.each do |name|
   path = "steep/#{name}"
   source = "lib/#{path}.rb"
   sig = "sig/#{path}.rbs"
   FileUtils.mkdir_p(File.dirname(File.join(dest, source)))
   FileUtils.cp(File.join(upstream, source), File.join(dest, source))
   signature = File.join(dest, sig)
-  if name == "index/source_index"
-    FileUtils.cp(File.join(__dir__, "sig/source_index.rbs"), signature)
-  else
-    File.write(signature, SubtypingSignatures.refine(path, File.read(signature)))
-  end
+  File.write(signature, SignatureRefinements.read(path, signature))
   files.push(source, sig)
 end
-FileUtils.cp(File.join(__dir__, "sig/equality.rbs"), File.join(dest, "sig"))
-FileUtils.cp(File.join(__dir__, "equality_probe.rb"), File.join(dest, "lib"))
-files.push("lib/equality_probe.rb", "sig/equality.rbs")
-probe = File.read(File.join(__dir__, "expand_probe.rb"))
-probe.gsub!(".upcase", ".even?") if ENV["LAB_CHECK_SIGNATURES"] == "negative"
-File.write(File.join(dest, "lib/expand_probe.rb"), probe)
-FileUtils.cp(File.join(__dir__, "sig/expand_probe.rbs"), File.join(dest, "sig"))
-files.push("lib/expand_probe.rb", "sig/expand_probe.rbs")
+%w[equality printer expand].each do |name|
+  source = "#{name}_probe.rb"
+  sig = name == "equality" ? "sig/equality.rbs" : "sig/#{name}_probe.rbs"
+  probe = File.read(File.join(__dir__, source))
+  probe.gsub!(".upcase", ".even?") if name == "expand" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+  File.write(File.join(dest, "lib", source), probe)
+  FileUtils.cp(File.join(__dir__, sig), File.join(dest, "sig"))
+  files.push("lib/#{source}", sig)
+end
 File.open(File.join(dest, "check-files"), "w") { |f| f.puts(files) }

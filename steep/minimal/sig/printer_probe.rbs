@@ -1,0 +1,3 @@
+module PrinterProbe
+  def self.run: (IO) -> void
+end

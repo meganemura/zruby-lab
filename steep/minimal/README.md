@@ -179,7 +179,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 152 lines in 40 files, down from 274
+`untyped`. On 212eb6f this gives 147 lines in 37 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -317,12 +317,24 @@ LAB_CHECK_SIGNATURES=1 steep/verify annotated compare-self
 LAB_CHECK_SIGNATURES=negative steep/verify annotated compare-self
 ```
 
-This uses a [disposable project](check_signatures.rb) per engine with the
-locked collection, SourceIndex, four files with subtyping refinements
-and the 26 files with equality refinements. It checks those
-31 implementations, the equality probe, an [Expand caller](expand_probe.rb)
-and all 33 corresponding signatures at error severity. The minimal runtime
-test also checks object identity and the resulting uppercase strings.
+Each engine checks a [disposable project](check_signatures.rb) with the
+locked collection. The [shared signature loader](signature_refinements.rb)
+selects SourceIndex, four subtyping refinements, 26 equality refinements
+and four diagnostic printer files. The focused check covers 35 upstream
+implementations plus the [equality](equality_probe.rb), [Expand](expand_probe.rb)
+and [printer](printer_probe.rb) callers, their 38 signatures and a
+[Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
+object identity and the resulting uppercase strings for Expand.
+
+The [printer signatures](printer_signatures.rb) specify a range with line
+and character coordinates, integer severity, message text and an optional
+string or integer code. The abstract formatter declares `print` but has no
+Ruby body, so the six refined declarations produce five inline annotations.
+Both output formats receive empty messages with a missing or numeric code.
+An empty message splits into no lines. The focused check allows a nil
+header because Rainbow 3.1.1 calls `to_s` on its argument. The overload
+is local to the disposable project.
+
 The negative run replaces both `upcase` calls with `even?` in the disposable
 copy and requires two missing-method errors on String and exit status 1.
 The ordinary `compare-self` run still checks the original full checkout.
