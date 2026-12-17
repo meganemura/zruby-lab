@@ -61,3 +61,20 @@ raise unless controller.process_response({ id: "first", error: { code: -32603, m
 raise unless first.completed? && first.result.nil? && first.response[:error][:code] == -32603
 raise unless callbacks == [[nil, false]] && controller.handlers.empty?
 raise if controller.process_response({ id: "first", result: true })
+
+events = []
+progress = Steep::Server::WorkDoneProgress.new("task") { |event| events << event }
+raise unless progress.begin("Checking", request_id: "create").equal?(progress)
+raise unless progress.report(60, "3/5").equal?(progress)
+progress.report(nil, "待機中")
+progress.report(0)
+raise unless progress.end("Done").equal?(progress)
+values = [
+  { kind: "begin", cancellable: false, title: "Checking", percentage: 0 },
+  { kind: "report", percentage: 60, message: "3/5" },
+  { kind: "report", percentage: 60, message: "待機中" },
+  { kind: "report", percentage: 0 },
+  { kind: "end", message: "Done" }
+]
+raise unless events.shift == { id: "create", method: "window/workDoneProgress/create", params: { token: "task" } }
+raise unless events == values.map { |value| { method: "$/progress", params: { token: "task", value: value } } }

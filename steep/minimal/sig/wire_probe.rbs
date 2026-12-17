@@ -1,6 +1,7 @@
 module WireProbe
   def self.response_keys: (Steep::Drivers::Check, LanguageServer::Protocol::Transport::Io::Reader) -> Array[Symbol]?
   def self.receive: (Steep::Server::Master::ResultHandler) -> bool
+  def self.progress: (^(Steep::Server::WorkDoneProgress::event) -> void) -> void
   def self.enqueue: (Steep::Server::BaseWorker[String]) -> void
   def self.transport: (Steep::Server::WorkerProcess, Steep::Server::CommandSocket::Session) -> void
   def self.decode: () -> Steep::Server::TypeCheckDatabase::Entry

@@ -8,6 +8,10 @@ module WireProbe
     handler.process_response({ id: "worker", result: false })
   end
 
+  def self.progress(sender)
+    sender.call({ method: "$/progress", params: { token: "task", value: { kind: "report", percentage: 60 } } })
+  end
+
   def self.enqueue(worker)
     worker.queue << "work"
   end
