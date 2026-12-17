@@ -417,8 +417,15 @@ YAML file under `.work`. The [replay helper](../test/smoke_numbers.rb)
 changes just the identifiers listed above in the corresponding constraint
 message. It reads the upstream fixture independently of both engines'
 output. The replay must return 0 with the two expected diagnostics in
-diagnostics-ruby-unsat and three in enumerator. The upstream checkout
-remains unchanged. To rerun just these checks, use
+diagnostics-ruby-unsat and three in enumerator.
+
+A third run uses `--format=github` without expectations and must return 1.
+The [formatter check](../test/smoke_github.rb) compares locations, codes,
+severity, multiline messages and multiplicity against the replay fixture.
+Both engines print two errors for diagnostics-ruby-unsat. In enumerator
+each constraint error appears twice, giving five errors across two files.
+The raw streams must also match byte for byte between engines.
+The upstream checkout remains unchanged. To rerun just these checks, use
 
 ```sh
 steep/verify annotated smoke:diagnostics-ruby-unsat smoke:enumerator

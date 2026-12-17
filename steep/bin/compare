@@ -40,4 +40,7 @@ if [[ -n ${LAB_EXPECT_STATUS:-} && $(<"$out/cruby.status") != "$LAB_EXPECT_STATU
   echo "Expected status $LAB_EXPECT_STATUS, got $(<"$out/cruby.status"). See $out" >&2
   failed=1
 fi
+if [[ -n ${LAB_SMOKE_EXPECTATIONS:-} ]]; then
+  ruby "$lab/steep/test/smoke_github.rb" "$PROJECT" "$LAB_SMOKE_EXPECTATIONS" "$out/cruby.stdout" || failed=1
+fi
 exit "$failed"

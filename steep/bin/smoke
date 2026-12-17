@@ -36,6 +36,12 @@ for name in "$@"; do
       echo "FAIL $name replay"
       failed=1
     fi
+    echo "Checking raw GitHub diagnostics for $name"
+    if ! LAB_SMOKE_EXPECTATIONS="$replay/expected.yml" LAB_EXPECT_STATUS=1 PROJECT="$project" \
+        "$lab/steep/bin/compare" check -j1 --format=github; then
+      echo "FAIL $name raw diagnostics"
+      failed=1
+    fi
   fi
 done
 exit "$failed"
