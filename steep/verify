@@ -35,6 +35,8 @@ for stage in "$@"; do
       "$prefix/bin/zruby" zruby/check.rb
       ruby zruby/check-raise.rb
       ruby zruby/check-json.rb
+      ruby zruby/check-variable-call.rb
+      "$prefix/bin/zruby" zruby/check-variable-call.rb
       "$prefix/bin/zruby" zruby/check-json.rb
       "$prefix/bin/zruby" zruby/check-raise.rb
       bash zruby/check-comments.sh "$prefix/bin/zruby"

@@ -218,10 +218,14 @@ while 4.1.0.beta3 excludes itself. Both lockfiles listed 24 gem names.
   locations during qualified constant lookup, and provide ENV.to_hash.
 - Preserve the symbol in `NameError#name` for missing constants raised by
   the default `Module#const_missing`. This covers unknown Steep diagnostic
-  names. The [patch](zruby/name-error.patch) does not populate the name
-  for other raise sites such as missing methods. For an existing patched
-  checkout, apply `git apply ../../zruby/name-error.patch` inside
-  `.work/zruby` and rebuild before running the checks.
+  names. The [call patch](zruby/variable-call.patch) also preserves names
+  on default method lookup failures. It carries Prism's variable-call flag
+  through lowering, bytecode and lifting. A bare missing identifier raises
+  NameError, while a missing call with parentheses or an explicit receiver
+  raises NoMethodError. The bytecode version changes from 4 to 5. Rebuild
+  cached bytecode. For an existing checkout, apply any missing patches in
+  order inside `.work/zruby` and rebuild. The call patch depends on
+  [name-error.patch](zruby/name-error.patch).
 - Match CRuby JSON state selection for `to_json`. An existing state is
   reused, a hash configures a new state and other arguments select defaults.
   For an existing checkout, apply `git apply ../../zruby/json-state.patch`

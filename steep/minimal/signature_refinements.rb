@@ -136,6 +136,8 @@ module SignatureRefinements
     when "source"
       content.sub!("def string_value: (untyped token) -> untyped", "def string_value: ([String, ::Parser::Source::Range] token) -> String")
     when "typing"
+      content.sub!("  class Typing\n", "  class Typing\n    interface _DumpWriter\n      def puts: (String) -> void\n    end\n")
+      content.sub!("def dump: (untyped io) -> untyped", "def dump: (_DumpWriter io) -> void")
       content.sub!("def self.summary: (untyped node)", "def self.summary: (Parser::AST::Node node)")
     when "located_value"
       content.sub!("def ==: (untyped)", "def ==: (::Steep::_TypePredicate other)")

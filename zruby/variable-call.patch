@@ -1,0 +1,189 @@
+--- a/src/frontend/ir.zig
++++ b/src/frontend/ir.zig
+@@ -22,6 +22,8 @@
+     /// The call's receiver is `self` (implicit receiver or an explicit
+     /// `self.foo`), so it may reach a private method.
+     self_call: bool = true,
++    /// Bare identifier, distinct from both foo() and self.foo on a miss.
++    variable_call: bool = false,
+     /// A `super` call.
+     super: bool = false,
+     /// The final argument is a splat Array unpacked at the boundary.
+--- a/src/frontend/compiler.zig
++++ b/src/frontend/compiler.zig
+@@ -1780,7 +1780,10 @@
+     /// The arguments, block and dispatch of a call whose receiver is already compiled.
+     /// `bound_types` are what a `new` binds, from `typedNew`.
+     fn compileCallWithReceiver(cc: *Compiler, scope: *Scope, node: *const c.pm_call_node_t, recv_op: Scope.Receiver, is_self_call: bool, bound_types: ?rbs.TypeApplication) !*Insn {
+-        var flags: ir.CallFlags = .{ .self_call = is_self_call };
++        var flags: ir.CallFlags = .{
++            .self_call = is_self_call,
++            .variable_call = (node.*.base.flags & c.PM_CALL_NODE_FLAGS_VARIABLE_CALL) != 0,
++        };
+ 
+         // `x.y = v` / `a[i] = v` returns `v` regardless of writer returns.
+         var assigned: ?*Insn = null;
+--- a/src/backends/vm/lir.zig
++++ b/src/backends/vm/lir.zig
+@@ -185,7 +185,7 @@
+     invokeblock: struct { argc: u8, pair: bool, splat: bool = false, kwsplat: bool = false, saved: u16 = 0 },
+ 
+     /// Receiver in `arg(0)`, arguments in `arg(1)..`, block in `blk_transfer`, result in `ret`.
+-    call: struct { name: []const u8, argc: u8, has_block: bool = false, self_call: bool = true, super: bool = false, has_splat: bool = false, has_forward: bool = false, has_kwsplat: bool = false, dispatch: bool = false, kw_names: []const []const u8 = &.{}, saved: u16 = 0, static: ?[]const u8 = null, final: ?[]const u8 = null, simple: bool = false, recv_self: bool = false },
++    call: struct { name: []const u8, argc: u8, has_block: bool = false, self_call: bool = true, super: bool = false, has_splat: bool = false, has_forward: bool = false, has_kwsplat: bool = false, dispatch: bool = false, kw_names: []const []const u8 = &.{}, saved: u16 = 0, static: ?[]const u8 = null, final: ?[]const u8 = null, simple: bool = false, recv_self: bool = false, variable_call: bool = false },
+ 
+     pushregs: RegMask,
+     popregs: RegMask,
+@@ -1625,6 +1625,7 @@
+             .final = call.flags.final,
+             .simple = call.flags.simple,
+             .recv_self = recv_self,
++            .variable_call = call.flags.variable_call,
+         } });
+ 
+         if (overflow > 0) try out.append(mem, null, .{ .dropargs = .{ .count = @intCast(overflow) } });
+--- a/src/backends/vm/lift.zig
++++ b/src/backends/vm/lift.zig
+@@ -843,6 +843,7 @@
+             if (x.has_block) args[args.len - 1] else null,
+             .{
+                 .self_call = x.self_call,
++                .variable_call = x.variable_call,
+                 .super = x.super,
+                 .has_splat = x.has_splat,
+                 .has_forward = x.has_forward,
+--- a/src/backends/vm/interpreter.zig
++++ b/src/backends/vm/interpreter.zig
+@@ -2969,7 +2969,7 @@
+ 
+                 var mv = if (static_target) |m| static: {
+                     if (m.isNil()) {
+-                        const err = self.rt.raiseNoMethod(regs[0], info.name);
++                        const err = self.rt.raiseMissingCall(regs[0], info.name, x.variable_call);
+                         try self.intoHandler(err, cursor, entry_sp);
+                         continue :vm v.step(publish, pc);
+                     }
+@@ -3013,7 +3013,7 @@
+                 } else self.rt.findMethodWithCref(regs[0], info.name, frame_cref) orelse mm: {
+                     missing = info.name;
+                     break :mm self.rt.findMethodMissing(regs[0]) orelse {
+-                        const err = self.rt.raiseNoMethod(regs[0], info.name);
++                        const err = self.rt.raiseMissingCall(regs[0], info.name, x.variable_call);
+                         try self.intoHandler(err, cursor, entry_sp);
+                         continue :vm v.step(publish, pc);
+                     };
+@@ -3042,7 +3042,7 @@
+                 var def = target.cast(RMethod).body();
+                 if (static_target == null and def.kind == .zsuper) {
+                     target = self.rt.resolveZSuper(self.rt.classOf(regs[0]), mv) orelse {
+-                        const err = self.rt.raiseNoMethod(regs[0], info.name);
++                        const err = self.rt.raiseMissingCall(regs[0], info.name, x.variable_call);
+                         try self.intoHandler(err, cursor, entry_sp);
+                         continue :vm v.step(publish, pc);
+                     };
+@@ -4869,7 +4869,8 @@
+     simple: bool = false,
+     /// The receiver is the frame's `self`, not yet in its register.
+     recv_self: bool = false,
+-    _pad: u6 = 0,
++    variable_call: bool = false,
++    _pad: u5 = 0,
+     saved: u16 = 0,
+ };
+ pub const FrameOp = bitpack struct(u64) { op: Op, _pad0: u8 = 0, slots: u16, _pad: u32 = 0 };
+@@ -5569,6 +5570,7 @@
+                 .k = if (x.static orelse x.final) |class| try p.staticIndex(class, x.name, if (Pools.isSimpleCall(x)) x.argc else null, x.static == null) else 0,
+                 .simple = Pools.isSimpleCall(x),
+                 .recv_self = x.recv_self,
++                .variable_call = x.variable_call,
+                 .saved = x.saved,
+             }),
+             .ldrlayout => |x| @bitCast(ParamLayout{ .op = .ldrlayout, .dst = try p.reg(x.dst) }),
+@@ -6402,6 +6404,7 @@
+                 .final = if (x.op == .callfinal) staticClassName(rt, iseq.constSlice()[x.k]) else null,
+                 .simple = x.simple,
+                 .recv_self = x.recv_self,
++                .variable_call = x.variable_call,
+             } };
+         },
+         .pushregs => |x| .{ .pushregs = .{ .mask = x.mask } },
+--- a/src/runtime.zig
++++ b/src/runtime.zig
+@@ -3785,24 +3785,40 @@
+         }
+     }
+ 
+-    /// `NoMethodError` worded as CRuby words it, `prefix` naming the kind of miss. The
++    pub fn raiseMissingCall(self: *Runtime, recv: Value, id: SymbolId, variable_call: bool) Error {
++        if (variable_call) return self.raiseNoMethodAs(self.eNameError, "undefined local variable or method", recv, id);
++        return self.raiseNoMethod(recv, id);
++    }
++
++    fn raiseNamedMiss(self: *Runtime, id: SymbolId, class: Value, comptime fmt: []const u8, args: anytype) Error {
++        const text = std.fmt.allocPrint(self.mem, fmt, args) catch |err| return err;
++        defer self.mem.free(text);
++        const scope = self.newScope();
++        defer scope.release();
++        const cls = scope.holdRef(class);
++        const msg = self.newString(text) catch |err| return err;
++        const exc = RException.init(self, cls.get(), msg) catch |err| return err;
++        exc.cast(RException).name_id = id;
++        return self.raiseException(exc);
++    }
++
++    /// Match CRuby receiver formatting, `prefix` naming the kind of miss. The
+     /// receiver half is CRuby's `%3$s%4$s` (`rb_make_no_method_exception`): named by what
+     /// it is where that reads better than naming its class.
+-    fn raiseNoMethodAs(self: *Runtime, comptime prefix: []const u8, recv: Value, id: SymbolId) Error {
++    fn raiseNoMethodAs(self: *Runtime, e: Value, comptime prefix: []const u8, recv: Value, id: SymbolId) Error {
+         const name = self.shared.symbols.nameOf(id);
+-        const e = self.eNoMethodError;
+         var buf: [128]u8 = undefined;
+-        if (recv == Value.qnil) return self.raisef(e, prefix ++ " '{s}' for nil", .{name});
+-        if (recv == Value.qtrue) return self.raisef(e, prefix ++ " '{s}' for true", .{name});
+-        if (recv == Value.qfalse) return self.raisef(e, prefix ++ " '{s}' for false", .{name});
++        if (recv == Value.qnil) return self.raiseNamedMiss(id, e, prefix ++ " '{s}' for nil", .{name});
++        if (recv == Value.qtrue) return self.raiseNamedMiss(id, e, prefix ++ " '{s}' for true", .{name});
++        if (recv == Value.qfalse) return self.raiseNamedMiss(id, e, prefix ++ " '{s}' for false", .{name});
+         if (recv.isClass()) {
+-            return self.raisef(e, prefix ++ " '{s}' for class {s}", .{ name, recv.cast(RClass).class2name(&buf) });
++            return self.raiseNamedMiss(id, e, prefix ++ " '{s}' for class {s}", .{ name, recv.cast(RClass).class2name(&buf) });
+         }
+         if (recv.isModule()) {
+-            return self.raisef(e, prefix ++ " '{s}' for module {s}", .{ name, recv.cast(RClass).class2name(&buf) });
+-        }
+-        if (recv == self.top_self) return self.raisef(e, prefix ++ " '{s}' for main", .{name});
+-        return self.raisef(e, prefix ++ " '{s}' for an instance of {s}", .{ name, self.nameOfClassOf(recv) });
++            return self.raiseNamedMiss(id, e, prefix ++ " '{s}' for module {s}", .{ name, recv.cast(RClass).class2name(&buf) });
++        }
++        if (recv == self.top_self) return self.raiseNamedMiss(id, e, prefix ++ " '{s}' for main", .{name});
++        return self.raiseNamedMiss(id, e, prefix ++ " '{s}' for an instance of {s}", .{ name, self.nameOfClassOf(recv) });
+     }
+ 
+     pub fn findMethodMissing(self: *Runtime, recv: Value) ?Value {
+@@ -3818,12 +3834,12 @@
+     }
+ 
+     pub fn raiseNoMethod(self: *Runtime, recv: Value, id: SymbolId) Error {
+-        return self.raiseNoMethodAs("undefined method", recv, id);
++        return self.raiseNoMethodAs(self.eNoMethodError, "undefined method", recv, id);
+     }
+ 
+     /// `super` found no method above the running entry (`../ruby/vm_eval.c:995`).
+     pub fn raiseNoSuperMethod(self: *Runtime, recv: Value, id: SymbolId) Error {
+-        return self.raiseNoMethodAs("super: no superclass method", recv, id);
++        return self.raiseNoMethodAs(self.eNoMethodError, "super: no superclass method", recv, id);
+     }
+ 
+     /// `super` in a class body, a module body, or `eval` — the frame's entry carries
+--- a/src/iseq_binary.zig
++++ b/src/iseq_binary.zig
+@@ -25,7 +25,7 @@
+ const primitive = @import("primitive.zig");
+ 
+ pub const Magic = [4]u8{ 'Z', 'R', 'B', 1 };
+-pub const CurrentVersion = 4;
++pub const CurrentVersion = 5;
+ 
+ pub const Header = extern struct {
+     magic: [4]u8 = Magic,

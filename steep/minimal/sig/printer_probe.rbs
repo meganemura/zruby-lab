@@ -1,4 +1,5 @@
 module PrinterProbe
   def self.run: (IO) -> void
+  def self.dump: (Steep::Typing, IO | StringIO) -> void
   def self.check_notifications: (Steep::Drivers::Check, Steep::Project) -> Integer
 end

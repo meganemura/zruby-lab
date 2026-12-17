@@ -28,6 +28,7 @@ git apply "$lab/zruby/json-state.patch"
 git apply "$lab/zruby/call-site.patch"
 git apply "$lab/zruby/raise.patch"
 git apply "$lab/zruby/untyped.patch"
+git apply "$lab/zruby/variable-call.patch"
 if [[ ${INDEX_COMMENTS:-0} == 1 ]]; then
   git apply "$lab/zruby/comment-index.patch"
 fi

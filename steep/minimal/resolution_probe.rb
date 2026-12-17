@@ -1,4 +1,5 @@
 require "steep"
+require "stringio"
 
 # Observe the actual arguments and resolver result while Steep checks edits.
 module ObserveConstruction
@@ -35,5 +36,14 @@ path = Pathname("lib/example.rb")
   service.update(changes: { path => [change.string(code)] })
   file = service.typecheck_source(path: path, target: target)
   raise "Wrong source summary" unless Steep::Typing.summary(file.node) == "1:0:class Example"
+  # The pinned debug helper calls a missing reader after the header.
+  output = StringIO.new
+  begin
+    file.typing.dump(output)
+    raise "expected the pinned Typing#dump failure"
+  rescue NameError => error
+    raise unless error.instance_of?(NameError) && error.name == :nodes
+    raise unless output.string == "Typing: \n"
+  end
   p file.diagnostics.map(&:class)
 end

@@ -26,7 +26,10 @@ end
   sig = name == "equality" ? "sig/equality.rbs" : "sig/#{name}_probe.rbs"
   probe = File.read(File.join(__dir__, source))
   probe.gsub!(".upcase", ".even?") if %w[expand source].include?(name) && ENV["LAB_CHECK_SIGNATURES"] == "negative"
-  probe.sub!(%q{uri: "file:///example.rb"}, "uri: 42") if name == "printer" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+  if name == "printer" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
+    probe.sub!(%q{uri: "file:///example.rb"}, "uri: 42")
+    probe.sub!("typing.dump(output)", "typing.dump(42)")
+  end
   if name == "location" && ENV["LAB_CHECK_SIGNATURES"] == "negative"
     probe.sub!("assertion.location[:name]", "assertion.location.add_required_child(:other, 0...1)\n    assertion.location[:name]")
   end

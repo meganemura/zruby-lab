@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 8 lines in 2 files, down from 274
+`untyped`. On 212eb6f this gives 7 lines in 1 file, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -268,7 +268,15 @@ diagnostic classes and the missing-name log after removing its timestamp.
 This exercises the service directly, before CLI severity filtering.
 
 Typing.summary takes a parser node. The resolution probe checks the
-summary of the class declaration after each edit. LocatedValue equality
+summary of the class declaration after each edit. It also checks the
+pinned debug helper `Typing#dump`. The helper writes a header and then
+calls the missing `nodes` reader, raising NameError with name `:nodes`.
+The lab preserves this failure. Its writer interface requires `puts` for
+a string. The upstream body is inside a Steep ignore region, so the
+focused check covers callers and the runtime probe checks the partial
+output and exception.
+
+LocatedValue equality
 requires the same type predicate as the AST comparisons. Tuple and Union
 discard the location passed to `with_location`. Var.fresh also ignores
 its location keyword. These three arguments use RBS `top` to accept any
@@ -591,7 +599,7 @@ and now use the same subject bound as the result.
 The negative run calls `even?` on both strings in the Expand probe and
 on the first element of an indexed keyword pair in the disposable copy.
 It also calls `even?` on the string returned by the source builder.
-It also replaces the printer probe's URI with an integer and attempts to
+It replaces the printer probe's URI and dump writer with integers and attempts to
 add a required child in the location probe. It changes one edit column
 from an integer to a string. The wire probe passes a symbolic role where
 the packed code must be an integer, calls `even?` on the request ID and
@@ -602,7 +610,7 @@ also fail the string or integer ID check. The progress probe changes the
 percentage from an integer to a string.
 The fingerprint probe calls `upcase` on the size of a fingerprint.
 Both engines must report four missing-method errors on String, one each
-on Integer, Parser::AST::Node and the nullable reply, and eight argument
+on Integer, Parser::AST::Node and the nullable reply, and nine argument
 errors, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.

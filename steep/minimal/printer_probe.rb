@@ -15,6 +15,10 @@ module PrinterProbe
     end
   end
 
+  def self.dump(typing, output)
+    typing.dump(output)
+  end
+
   def self.check_notifications(driver, project)
     driver.print_result(project: project, notifications: [{
       uri: "file:///example.rb",
