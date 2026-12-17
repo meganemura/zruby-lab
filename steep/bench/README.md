@@ -44,7 +44,7 @@ Leave `LAB_TYPED_DIR`, `LAB_FAST_LOAD` and `ZRUBY_RELAXED` unset. This
 generates the stage 26 CLI once and reports generation time separately.
 The [control](control.rb) copies the same Ruby files and replaces each
 standalone `#:` with `#.`, preserving byte offsets, line numbers, split
-readers and trailing comments. Before timing, a [probe](contract.rb)
+readers, accessors and trailing comments. Before timing, a [probe](contract.rb)
 passes an integer to a constructor expecting an array. Only the annotated
 arm must raise a contract error. Each CLI configuration runs in each of
 the four launch positions once across four measured rounds. The edit
@@ -70,6 +70,34 @@ A separate run of `SAMPLES=31 steep/bin/bench annotations edit` yielded
 0.618 ms for CRuby, 1.975 ms for ordinary ZRuby, 1.873 ms for the control
 and 2.081 ms with annotations (1.111x control). These are 31 batches
 of 20 edits per service, all sharing the same process within each arm.
+
+### Repeat with 96 remaining standalone lines containing untyped
+
+Lab revision 13a0e8b generated 130 files in 0.543 seconds and disabled
+2,919 standalone markers in the control. These measurements used the
+same engine and Steep revisions as above on Linux x86-64. The first
+three rows use four measured rounds after warmup. The last row comes
+from a separate `SAMPLES=31 steep/bin/bench annotations edit` run.
+Times are medians in milliseconds. The last column is the range of
+individual annotated/control ratios for matching round numbers.
+
+| Case | CRuby | ZRuby | Control | Annotated | Ratio of medians | Round range |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| One-file check | 980.690 | 4183.993 | 4257.128 | 4363.735 | 1.025x | 0.994–1.059x |
+| 100-file check | 1329.059 | 5178.726 | 5128.472 | 5305.393 | 1.034x | 1.007–1.059x |
+| Edit, 4 batches | 0.591 | 1.869 | 1.878 | 2.084 | 1.110x | 1.058–1.128x |
+| Edit, 31 batches | 0.616 | 1.889 | 1.898 | 1.977 | 1.042x | 0.944–1.449x |
+
+Enabling standalone annotations did not improve median time on these
+inputs. The control differs in all standalone markers, so the comparison
+cannot isolate the effect of the latest location types. The edit batches
+run sequentially within each configuration's service. Matching batch
+indices does not remove process variation or establish a stable overhead.
+
+The [report](report.rb) checks status, elapsed time and matching rounds
+within each input file. It reports both the ratio of medians and the
+median of individual ratios. Run `ruby steep/test/bench_report.rb` to
+check pairing, ordering and invalid input handling without running Steep.
 
 ## Comparing the annotated CLI
 
