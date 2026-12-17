@@ -1,0 +1,3 @@
+module ChangeProbe
+  def self.edits: () -> Array[Steep::Services::ContentChange]
+end

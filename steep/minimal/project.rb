@@ -57,7 +57,9 @@ module ProjectChecks
     service.update(changes: changes)
     path = Pathname("lib/formatter.rb")
     verify(service.typecheck_source(path: path, target: target), path, %w[::Integer ::String])
-    fixed = project.absolute_path(path).read.sub("; value;", "; value.to_s;")
+    original_body = project.absolute_path(path).read
+    fixed = original_body.sub("; value;", "; value.to_s;")
+    check_range_edits(service, target, path, original_body, fixed)
     service.update(changes: {path => [change.string(fixed)]})
     verify(service.typecheck_source(path: path, target: target), path, nil)
 
@@ -74,6 +76,30 @@ module ProjectChecks
     return unless defined?(Steep::Diagnostic::Signature)
 
     check_signature_errors(service, target, signature, original, path)
+  end
+
+  def self.check_range_edits(service, target, path, original, fixed)
+    change = Steep::Services::ContentChange
+    # Each edit is relative to the result of the previous one.
+    start = {line: 0, character: 0}
+    point = {line: 1, character: original.index("; value;") + "; value".size}
+    prefix = "# 日本語😺\n"
+    edits = change.from_lsp([
+      {range: {start: start, end: start}, text: prefix},
+      {range: {start: point, end: point}, text: ".to_s"}
+    ])
+    service.update(changes: {path => edits})
+    file = service.typecheck_source(path: path, target: target)
+    raise unless file.content == prefix + fixed
+    verify(file, path, nil)
+
+    # Remove the header across a line boundary, then replace the whole file.
+    edits = change.from_lsp([{range: {start: start, end: {line: 1, character: 0}}, text: ""}])
+    service.update(changes: {path => edits})
+    raise unless service.source_files.fetch(path).content == fixed
+    service.update(changes: {path => change.from_lsp([{text: original}])})
+    verify(service.typecheck_source(path: path, target: target), path, %w[::Integer ::String])
+    raise unless service.source_files.fetch(path).content == original
   end
 
   def self.check_signature_errors(service, target, signature, original, path)

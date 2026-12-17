@@ -48,6 +48,11 @@ module SignatureRefinements
       content = content.gsub("Location[untyped, untyped]", "Location[bot, bot]")
     end
     case name
+    when "project/target"
+      content.gsub!("code_diagnostics_config: untyped", "code_diagnostics_config: ::Steep::Diagnostic::Ruby::template")
+    when "services/content_change"
+      edit = "{ text: String, ?range: #{PrinterSignatures::RANGE}?, ?rangeLength: Integer }"
+      content.sub!("def self.from_lsp: (Array[untyped])", "def self.from_lsp: (Array[#{edit}])")
     when "typing"
       content.sub!("def self.summary: (untyped node)", "def self.summary: (Parser::AST::Node node)")
     when "located_value"

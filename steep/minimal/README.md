@@ -148,8 +148,14 @@ from LSPFormatter. The generated annotations allow nil for an unset
 `library_configured?` and shared node storage. The forwarding diagnostic
 uses optional keywords, losing the exclusivity of the upstream overloads.
 
-Stage 23 keeps one TypeCheckService alive across edits. Returning an
-Integer where String is declared produces a diagnostic. Editing the Ruby
+Stage 23 keeps one TypeCheckService alive across edits. The first batch
+inserts a Japanese comment with an emoji, then inserts `.to_s` on the
+shifted line. The service must apply the edits in order, remove the
+header across a line boundary and accept a whole-file replacement
+without a range. The test checks the exact contents and the return of the
+original diagnostic. It uses the change converter directly.
+
+Returning an Integer where String is declared produces a diagnostic. Editing the Ruby
 body to call `to_s` clears it. Changing only the RBS return type to Integer
 reverses the expected and actual types while preserving the edited body.
 Restoring the signature clears the error again. The harness calls the
@@ -186,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 75 lines in 21 files, down from 274
+`untyped`. On 212eb6f this gives 72 lines in 19 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -426,7 +432,8 @@ It also checks eight more files that use source locations.
 TypeConstruction and Typing bring the focused check to 56 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
-[printer](printer_probe.rb) and [location](location_probe.rb) callers, their 61 signatures and a
+[printer](printer_probe.rb), [location](location_probe.rb) and
+[change](change_probe.rb) callers, their 62 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -459,9 +466,10 @@ and now use the same subject bound as the result.
 The negative run calls `even?` on both strings in the Expand probe and
 on the first element of an indexed keyword pair in the disposable copy.
 It also replaces the printer probe's URI with an integer and attempts to
-add a required child in the location probe. Both engines must
+add a required child in the location probe. It changes one edit column
+from an integer to a string. Both engines must
 report two missing-method errors on String, one on Parser::AST::Node and
-two argument errors for the notification and location, then exit with status 1.
+three argument errors for the notification, location and edit, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.
 
@@ -540,7 +548,8 @@ warning, information and hint diagnostics, `--severity-level=error` exits
 successfully. Adding an error makes all four thresholds exit 1. GitHub
 output maps both information and hint to `notice`, so the test also checks
 their distinct codes and ranges. DriverHelper#keep_diagnostic? takes the
-same record as the diagnostic printer.
+same record as the diagnostic printer. Project targets and groups share
+the diagnostics template mapping classes to optional severity levels.
 
 The `groups` stage uses a fresh copy of the same project layout as stage
 22. It adds a bad method call to the tasks target and an unknown type to
