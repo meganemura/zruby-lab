@@ -179,14 +179,17 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 196 lines in 63 files, down from 274
+`untyped`. On 212eb6f this gives 194 lines in 62 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 Some methods such as equality checks intentionally accept arbitrary objects.
 
-The [subtyping refinements](subtyping_signatures.rb) replace 46 lines
+The [subtyping refinements](subtyping_signatures.rb) replace 48 lines
 containing `untyped`. General results and diagnostics use the existing
 covariant bound `Relation::_Subject`. Statistics track AST type relations.
+The [statistics report](sig/stats_report.rbs) describes cache counters,
+optional memory usage and ranked arrays. Rounded timings use the
+`Integer | Float` result inferred for `round(4)`.
 The four named failures accept symbols, and unsatisfied constraints use
 the exception's declared readers. A skipped branch always raises when
 asked for a failure path. The Expand helper keeps its upstream generic
@@ -415,6 +418,10 @@ parameters can have nil names. Block destructuring can pass an AST
 node to the annotation lookup before extracting the variable name.
 Group path enumeration allows an explicit false value for
 `include_sub_groups` when iterating a group.
+
+Run `steep/verify annotated core:subtyping_stats` to check one suite.
+Multiple `core:SUITE` arguments share the same generated unit tree.
+Suite names come from [core-suites](../test/core-suites).
 
 Core tests use a separate copy under `26/unit`. Several upstream tests
 pass partial objects that violate production signatures. The generator

@@ -4,7 +4,13 @@ module SubtypingSignatures
   def self.refine(path, content)
     relation = "Relation[::Steep::Subtyping::Relation::_Subject]"
     # Stats counts comparisons of AST types and tests their equality.
-    return content.gsub("Relation[untyped]", "Relation[AST::Types::t]") if path == "steep/subtyping/stats"
+    if path == "steep/subtyping/stats"
+      report = File.read(File.join(__dir__, "sig/stats_report.rbs"))
+      return content.gsub("Relation[untyped]", "Relation[AST::Types::t]")
+                    .sub("def type_kind: (untyped", "def type_kind: (AST::Types::t")
+                    .sub("      def as_json:") { report.lines.map { |line| "      #{line}" }.join + "\n      def as_json:" }
+                    .sub("-> Hash[Symbol, untyped]", "-> report_data")
+    end
     return content unless %w[steep/diagnostic/ruby steep/subtyping/check steep/subtyping/result].include?(path)
     content = content.gsub("Relation[untyped]", relation)
     case path
