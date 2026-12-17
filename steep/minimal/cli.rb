@@ -41,12 +41,23 @@ commands = {
   zruby: [runner],
   typed: [runner]
 }
+run_probe = lambda do |engine, script, **options|
+  path = File.join(__dir__, script)
+  env = {"LAB_TYPED_DIR" => engine == :typed ? typed.fetch("LAB_TYPED_DIR") : nil, "LAB_SCRIPT" => path}
+  cmd = commands.fetch(engine)
+  args = engine == :cruby ? [*cmd[0...-1], path] : cmd
+  Open3.capture3(env, *args, **options)
+end
+
+commands.each_key do |engine|
+  out, err, status = run_probe.call(engine, "database_probe.rb")
+  abort "#{engine} database failed: #{status} #{out} #{err}" unless status.success? && out.empty? && err.empty?
+end
+puts "Worker results and database updates matched"
+
 # Removed diagnostic names warn on each lookup and reuse the same class.
-lookup = "#{__dir__}/diagnostic_name.rb"
-warnings = commands.map do |engine, cmd|
-  env = {"LAB_TYPED_DIR" => engine == :typed ? typed.fetch("LAB_TYPED_DIR") : nil, "LAB_SCRIPT" => lookup}
-  args = engine == :cruby ? [*cmd[0...-1], lookup] : cmd
-  out, err, status = Open3.capture3(env, *args)
+warnings = commands.keys.map do |engine|
+  out, err, status = run_probe.call(engine, "diagnostic_name.rb")
   unless status.success? && out.empty? && err.lines.size == 2 && err.lines.all? { |line| line.include?("has been removed") }
     abort "#{engine} diagnostic name failed: #{status} #{out} #{err}"
   end
@@ -56,7 +67,6 @@ raise "Diagnostic warnings differ" unless warnings.uniq.size == 1
 puts "Diagnostic names and warnings matched"
 
 # Exercise successful resolution, a missing @implements target and recovery.
-script = "#{__dir__}/resolution_probe.rb"
 expected_trace = <<~TRACE
   name Example => ::Example
   method answer => Steep::AST::Types::Name::Instance
@@ -68,10 +78,8 @@ expected_trace = <<~TRACE
   method answer => Steep::AST::Types::Name::Instance
   [Steep::Diagnostic::Ruby::MethodBodyTypeMismatch]
 TRACE
-logs = commands.map do |engine, cmd|
-  env = {"LAB_TYPED_DIR" => engine == :typed ? typed.fetch("LAB_TYPED_DIR") : nil, "LAB_SCRIPT" => script}
-  args = engine == :cruby ? [*cmd[0...-1], script] : cmd
-  out, err, status = Open3.capture3(env, *args, chdir: "#{lab}/steep/test/fixture")
+logs = commands.keys.map do |engine|
+  out, err, status = run_probe.call(engine, "resolution_probe.rb", chdir: "#{lab}/steep/test/fixture")
   unless status.success? && out == expected_trace && err.lines.size == 1 &&
          err.include?("Unknown class name given to @implements: MissingEntry")
     abort "#{engine} resolution failed: #{status} #{out} #{err}"

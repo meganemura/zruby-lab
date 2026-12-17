@@ -1,5 +1,6 @@
 # Keep generation and the disposable static check on the same signatures.
 require_relative "construction_signatures"
+require_relative "database_signatures"
 require_relative "subtyping_signatures"
 require_relative "printer_signatures"
 
@@ -16,7 +17,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -30,6 +31,7 @@ module SignatureRefinements
   end
 
   def self.source(path, ruby)
+    return DatabaseSignatures.annotate(ruby) if path == "steep/server/type_check_database"
     return ConstructionSignatures.adapt(ruby) if path == "steep/type_construction"
     PrinterSignatures.annotate(path, ruby)
   end
@@ -43,6 +45,8 @@ module SignatureRefinements
                     .sub("self.log_output: IO | String", "self.log_output: IO | ::StringIO | String")
     end
     name = path.delete_prefix("steep/")
+    return DatabaseSignatures.messages(content) if name == "server/custom_methods"
+    return DatabaseSignatures.refine(content) if name == "server/type_check_database"
     return ConstructionSignatures.refine(content) if name == "type_construction"
     if LOCATIONS.include?(name)
       content = content.gsub("Location[untyped, untyped]", "Location[bot, bot]")

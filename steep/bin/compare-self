@@ -21,13 +21,14 @@ for engine in cruby zruby; do
   fi
   if [[ ${LAB_CHECK_SIGNATURES:-0} == negative ]]; then
     if (( status != 1 )) ||
-        [[ $(grep -Fc 'Type `::String` does not have method `even?`' "$out/$engine.out") != 2 ]] ||
+        [[ $(grep -Fc 'Type `::String` does not have method `even?`' "$out/$engine.out") != 3 ]] ||
         [[ $(grep -Fc 'Type `::Parser::AST::Node` does not have method `even?`' "$out/$engine.out") != 1 ]] ||
         ! grep -Eq '^lib/printer_probe.rb:.*Cannot pass a value of type' "$out/$engine.out" ||
         ! grep -Eq '^lib/location_probe.rb:.*Cannot pass a value of type `::Symbol` as an argument of type `bot`' "$out/$engine.out" ||
         ! grep -Eq '^lib/change_probe.rb:.*Cannot pass a value of type' "$out/$engine.out" ||
-        ! grep -Fxq 'Detected 6 problems from 5 files' "$out/$engine.out"; then
-      echo "Expected two String errors, one node error, one notification error, one location error and one edit error. See $out/$engine.out" >&2
+        ! grep -Eq '^lib/wire_probe.rb:.*Cannot pass a value of type' "$out/$engine.out" ||
+        ! grep -Fxq 'Detected 8 problems from 6 files' "$out/$engine.out"; then
+      echo "Expected three String errors, one node error and four invalid arguments. See $out/$engine.out" >&2
       exit 1
     fi
   elif (( $# == 0 )); then

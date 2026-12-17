@@ -1,0 +1,4 @@
+module WireProbe
+  def self.decode: () -> Steep::Server::TypeCheckDatabase::Entry
+  def self.query: () -> String
+end

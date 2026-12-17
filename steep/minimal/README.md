@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 72 lines in 19 files, down from 274
+`untyped`. On 212eb6f this gives 54 lines in 17 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -250,6 +250,16 @@ discard the location passed to `with_location`. Var.fresh also ignores
 its location keyword. These three arguments use RBS `top` to accept any
 value while preventing assumptions about its methods in the body.
 The minimal exercise checks copies with nil and opaque locations.
+
+The [database signatures](database_signatures.rb) distinguish a symbolic
+role in the duplicate detection key from the integer encoding of role and
+kind in a worker response. All 13 CustomMethods constructors return records
+with the fields they actually send. The [database probe](database_probe.rb)
+round-trips a worker response through JSON, merges duplicate diagnostics
+from source and signature checks and queries the result. A skipped update
+with nil values keeps the previous entries. Empty arrays clear the source
+result while preserving the signature diagnostic. Removing the file clears
+the remaining diagnostic and the checked status.
 
 The [diagnostic name probe](diagnostic_name.rb) checks that two lookups
 of a removed diagnostic warn twice and return the same subclass of Base.
@@ -429,11 +439,12 @@ selects SourceIndex, four subtyping refinements, 26 equality refinements,
 four diagnostic printer files, Init, Vendor, Target, Group, the Steep entry point,
 TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
-TypeConstruction and Typing bring the focused check to 56 upstream
+TypeConstruction, Typing, TypeCheckDatabase and CustomMethods bring
+the focused check to 58 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
-[printer](printer_probe.rb), [location](location_probe.rb) and
-[change](change_probe.rb) callers, their 62 signatures and a
+[printer](printer_probe.rb), [location](location_probe.rb),
+[change](change_probe.rb) and [wire](wire_probe.rb) callers, their 65 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -467,9 +478,10 @@ The negative run calls `even?` on both strings in the Expand probe and
 on the first element of an indexed keyword pair in the disposable copy.
 It also replaces the printer probe's URI with an integer and attempts to
 add a required child in the location probe. It changes one edit column
-from an integer to a string. Both engines must
-report two missing-method errors on String, one on Parser::AST::Node and
-three argument errors for the notification, location and edit, then exit with status 1.
+from an integer to a string. The wire probe passes a symbolic role where
+the packed code must be an integer and calls `even?` on the request ID.
+Both engines must report three missing-method errors on String, one on
+Parser::AST::Node and four argument errors, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.
 
