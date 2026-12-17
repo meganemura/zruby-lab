@@ -192,7 +192,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 24 lines in 5 files, down from 274
+`untyped`. On 212eb6f this gives 13 lines in 5 files, down from 274
 lines in 67 files. This counts attributes and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -456,13 +456,13 @@ TaggedLogging, SendArgs, Check, DriverHelper, Expectations and LSPFormatter.
 It also checks eight more files that use source locations.
 TypeConstruction, Typing, TypeCheckDatabase, CustomMethods, Source, Equatable,
 SignatureChangeDetector, WorkerProcess, CommandSocket, Query, Daemon::Server,
-BaseWorker and TypeCheckWorker bring the focused check to 69 upstream
+BaseWorker, TypeCheckWorker and Master bring the focused check to 70 upstream
 implementations plus the [equality](equality_probe.rb),
 [Expand](expand_probe.rb), [keyword](keyword_probe.rb),
 [printer](printer_probe.rb), [location](location_probe.rb),
 [change](change_probe.rb), [wire](wire_probe.rb),
 [fingerprint](fingerprint_probe.rb) and [source](source_probe.rb) callers,
-their 78 signatures and a
+their 79 signatures and a
 [Rainbow overload](sig/rainbow.rbs). The minimal runtime test also checks
 object identity and the resulting uppercase strings for Expand.
 
@@ -494,6 +494,18 @@ use the formatter's diagnostic record before and after serialization.
 The [shutdown probe](worker_probe.rb) keeps one job running while a second
 waits. Both an explicit exit and a closed pipe must allow the first job to
 finish and skip the second.
+
+The [master refinements](master_signatures.rb) use the same transport
+classes for construction and the reader and writer attributes. Worker and
+command socket messages use decoded JSON values. The shared job and
+outbound message hashes keep opaque values because they also carry Ruby
+objects before serialization. Local assertions narrow responses and
+worker messages after dispatch. The only call to `send_request` in the
+pinned master sends a file typecheck request. Its parameters are optional.
+The worker probe registers two requests in a group and delivers a false
+result and an error in reverse order. It checks that an unrelated ID is
+ignored, the callback runs once in request order and the completed group
+is removed before a duplicate response arrives.
 
 The [transport probe](transport_probe.rb) sends consecutive frames through
 a pipe and checks non-ASCII paths, nested values, a null result and the
@@ -568,10 +580,11 @@ from an integer to a string. The wire probe passes a symbolic role where
 the packed code must be an integer, calls `even?` on the request ID and
 passes an integer to the session writer. It also calls `keys` without
 checking whether the reader reached end of input and enqueues an integer
-in a worker specialized for strings.
+in a worker specialized for strings. A response with a symbol ID must
+also fail the string or integer ID check.
 The fingerprint probe calls `upcase` on the size of a fingerprint.
 Both engines must report four missing-method errors on String, one each
-on Integer, Parser::AST::Node and the nullable reply, and six argument
+on Integer, Parser::AST::Node and the nullable reply, and seven argument
 errors, then exit with status 1.
 The ordinary `compare-self` run still checks the original full checkout.
 The focused run does not cover every inline change in the generator.

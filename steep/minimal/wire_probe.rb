@@ -4,6 +4,10 @@ module WireProbe
     reply&.keys
   end
 
+  def self.receive(handler)
+    handler.process_response({ id: "worker", result: false })
+  end
+
   def self.enqueue(worker)
     worker.queue << "work"
   end

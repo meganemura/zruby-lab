@@ -2,6 +2,7 @@
 require_relative "construction_signatures"
 require_relative "database_signatures"
 require_relative "fingerprint_signatures"
+require_relative "master_signatures"
 require_relative "subtyping_signatures"
 require_relative "printer_signatures"
 
@@ -18,7 +19,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[server/base_worker server/type_check_worker daemon/server drivers/query server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[server/master server/base_worker server/type_check_worker daemon/server drivers/query server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -38,6 +39,7 @@ module SignatureRefinements
   ].freeze
 
   def self.source(path, ruby)
+    return MasterSignatures.annotate(ruby) if path == "steep/server/master"
     if path == "steep/server/base_worker"
       # After respond_to?(:id), widen Job to its bound before asserting
       # the reader. Steep cannot resolve Job in an inline assertion here.
@@ -82,6 +84,7 @@ module SignatureRefinements
                     .sub("self.log_output: IO | String", "self.log_output: IO | ::StringIO | String")
     end
     name = path.delete_prefix("steep/")
+    return MasterSignatures.refine(content) if name == "server/master"
     return FingerprintSignatures.refine(content) if name == "server/signature_change_detector"
     return DatabaseSignatures.messages(content) if name == "server/custom_methods"
     return DatabaseSignatures.refine(content) if name == "server/type_check_database"

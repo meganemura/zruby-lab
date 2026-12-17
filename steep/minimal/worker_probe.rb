@@ -41,3 +41,23 @@ project = Steep::Project.new(steepfile_path: Pathname.pwd + "Steepfile")
   raise unless worker.finished == ["first"]
   reader.close
 end
+
+master = Steep::Server::Master
+controller = master::ResultController.new
+callbacks = []
+first = master::ResultHandler.new(request: { id: "first", method: "check", params: nil })
+second = master::ResultHandler.new(request: { id: "second", method: "check", params: nil })
+group = controller.request_group do |pending|
+  pending << first
+  pending << second
+  pending.on_completion { |handlers| callbacks << handlers.map(&:result) }
+end
+controller << group
+raise if controller.process_response({ id: 0, result: nil })
+raise unless controller.process_response({ id: "second", result: false })
+raise unless second.completed? && second.result == false
+raise unless callbacks.empty? && !group.completed?
+raise unless controller.process_response({ id: "first", error: { code: -32603, message: "failed" } })
+raise unless first.completed? && first.result.nil? && first.response[:error][:code] == -32603
+raise unless callbacks == [[nil, false]] && controller.handlers.empty?
+raise if controller.process_response({ id: "first", result: true })
