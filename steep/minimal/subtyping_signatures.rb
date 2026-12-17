@@ -31,6 +31,23 @@ module SubtypingSignatures
     return content unless %w[steep/diagnostic/ruby steep/subtyping/check steep/subtyping/result].include?(path)
     content = content.gsub("Relation[untyped]", relation)
     case path
+    when "steep/diagnostic/ruby"
+      # TypeConstruction passes the two return types, not the full method signature.
+      fields = {
+        "node" => "Parser::AST::Node",
+        "method_type" => "AST::Types::t",
+        "annotation_type" => "AST::Types::t",
+        "result" => "Subtyping::Result::Base",
+        "module_name" => "RBS::TypeName",
+        "method_name" => "Symbol"
+      }
+      %w[MethodReturnTypeAnnotationMismatch UnexpectedDynamicMethod].each do |name|
+        changed = content.sub!(/^      class #{name} < Base\n.*?^      end$/m) do |declaration|
+          declaration.gsub(/(\w+): untyped/) { "#{$1}: #{fields.fetch($1)}" }
+        end
+        raise "Missing diagnostic declaration: #{name}" unless changed
+      end
+      content
     when "steep/subtyping/check"
       content.sub("def check_type_arg: (Relation[application_type] relation) -> untyped",
                   "def check_type_arg: (Relation[application_type] relation) -> Result::All")

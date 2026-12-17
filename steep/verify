@@ -19,10 +19,10 @@ if [[ ${1:-} == annotated ]]; then
         fi
         LAB_TYPED_DIR="$out/26/unit" steep/verify "$stage"
         ;;
-      compare-self|smoke|commands|files|cli|options|expectations|groups|inline|checkfile|bundle|daemon)
+      compare-self|smoke|smoke:?*|commands|files|cli|options|expectations|groups|inline|checkfile|bundle|daemon)
         LAB_TYPED_DIR="$out/26/cli" steep/verify "$stage"
         ;;
-      *) echo "Expected core, core:SUITE, compare-self, smoke, commands, files, cli, options, expectations, groups, inline, checkfile, bundle or daemon" >&2; exit 2 ;;
+      *) echo "Expected core, core:SUITE, compare-self, smoke, smoke:PROJECT, commands, files, cli, options, expectations, groups, inline, checkfile, bundle or daemon" >&2; exit 2 ;;
     esac
   done
   exit 0
@@ -56,6 +56,14 @@ for stage in "$@"; do
       steep/bin/compare validate
       steep/bin/compare check -j1 --severity=error --format=github
       UNORDERED_PROGRESS=1 steep/bin/compare check -j2
+      ;;
+    smoke:?*)
+      project=${stage#smoke:}
+      if [[ ! $project =~ ^[a-zA-Z0-9_-]+$ || ! -f .work/steep/smoke/$project/Steepfile ]]; then
+        echo "Unknown smoke project: $project" >&2
+        exit 2
+      fi
+      steep/bin/smoke "$project"
       ;;
     core:?*) steep/bin/core "${stage#core:}" ;;
     core|smoke|files|bundle|minimal|compare-self) "steep/bin/$stage" ;;

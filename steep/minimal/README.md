@@ -179,7 +179,7 @@ definitions. Remaining dependencies load from the normal lab setup.
 
 The generator writes `26/untyped.tsv` with a relative path, generated line
 number and comment for each standalone `#:` line containing the word
-`untyped`. On 212eb6f this gives 147 lines in 37 files, down from 274
+`untyped`. On 212eb6f this gives 140 lines in 37 files, down from 274
 lines in 67 files. This counts readers and overloads separately and omits
 trailing comments on expressions. It does not measure runtime enforcement.
 
@@ -197,9 +197,15 @@ runtime probe with a bare BasicObject, ZRuby reached the call to
 The two comparisons in `ast/types/name.rb` keep their upstream signatures.
 Steep cannot infer the readers `name` and `args` from a class equality test.
 
-The [subtyping refinements](subtyping_signatures.rb) replace 48 lines
+The [subtyping refinements](subtyping_signatures.rb) replace 55 lines
 containing `untyped`. General results and diagnostics use the existing
 covariant bound `Relation::_Subject`. Statistics track AST type relations.
+Two diagnostic constructors and their readers follow the values supplied
+by TypeConstruction. MethodReturnTypeAnnotationMismatch receives the
+declared return type in `method_type`, the annotated return type and the
+subtyping result. UnexpectedDynamicMethod receives an RBS type name and
+a method symbol. Both constructors take a parser node.
+
 The [statistics report](sig/stats_report.rbs) describes cache counters,
 optional memory usage and ranked arrays. Rounded timings use the
 `Integer | Float` result inferred for `round(4)`.
@@ -266,6 +272,17 @@ CRuby, set `out` to the directory printed by the minimal runner and run
 ```sh
 LAB_TYPED_DIR="$out/26/cli" steep/bin/smoke
 ```
+
+To build once and check the return annotation test suite and the three
+upstream projects covering `Ruby::UnexpectedDynamicMethod`, run
+
+```sh
+steep/verify annotated core:type_construction smoke:diagnostics smoke:class smoke:module
+```
+
+Each `smoke:PROJECT` selects a directory under the pinned upstream
+`smoke` tree containing a Steepfile. The runner compares stdout, stderr
+and exit status against CRuby, including stored expectations when present.
 
 With the 130-file overlay and Steep 212eb6f, all 45 smoke projects
 matched CRuby on stdout, stderr and exit status. Both engines returned
