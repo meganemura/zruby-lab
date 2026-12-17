@@ -18,7 +18,7 @@ module SignatureRefinements
                  signature/validator].freeze
   FILES = (LOCATIONS + %w[index/source_index subtyping/check subtyping/result subtyping/stats drivers/init drivers/vendor drivers/check drivers/utils/driver_helper expectations diagnostic/lsp_formatter] +
            SubtypingSignatures::EQUALITY + PrinterSignatures::FILES + PATH_CHECKS +
-           %w[equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
+           %w[server/worker_process server/command_socket equatable source server/signature_change_detector server/custom_methods server/type_check_database typing type_construction tagged_logging type_inference/send_args]).map { |name| "steep/#{name}" }.push("steep").freeze
 
   # ZRuby 8e0a0dc can check only one named class in each argument union.
   def self.expand_streams(types, count: 1)
@@ -68,6 +68,14 @@ module SignatureRefinements
     when "services/content_change"
       edit = "{ text: String, ?range: #{PrinterSignatures::RANGE}?, ?rangeLength: Integer }"
       content.sub!("def self.from_lsp: (Array[untyped])", "def self.from_lsp: (Array[#{edit}])")
+    when "server/worker_process"
+      content.sub!("      def <<: (untyped message)", <<~RBS.lines.map { |line| "      #{line}" }.join.chomp)
+        type decoded = nil | bool | Integer | Float | String | Array[decoded] | Hash[Symbol, decoded]
+        def <<: (Hash[Symbol, top] message)
+      RBS
+      content.sub!("def read: () { (untyped)", "def read: () { (decoded)")
+    when "server/command_socket"
+      content.sub!("def write: (untyped message)", "def write: (Hash[Symbol, top] message)")
     when "equatable"
       content.gsub!("(untyped other)", "(::Steep::_ClassReader other)")
     when "source"

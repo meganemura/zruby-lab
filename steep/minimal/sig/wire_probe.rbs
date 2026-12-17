@@ -1,4 +1,5 @@
 module WireProbe
+  def self.transport: (Steep::Server::WorkerProcess, Steep::Server::CommandSocket::Session) -> void
   def self.decode: () -> Steep::Server::TypeCheckDatabase::Entry
   def self.query: () -> String
 end

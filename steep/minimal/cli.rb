@@ -11,6 +11,7 @@ typed = {"LAB_TYPED_DIR" => "#{dir}/cli"}
   "output_contract" => ["Steep::Drivers::DiagnosticPrinter#initialize", "IO"],
   "vendor_contract" => ["vendor_contract.rb", "Pathname | nil"],
   "log_contract" => ["Steep.log_output=", "IO"],
+  "worker_contract" => ["Steep::Server::WorkerProcess#<<", "Hash"],
   "diagnostic_contract" => ["Steep::Expectations::Diagnostic.from_hash", "Hash"]
 }.each do |script, (location, type)|
   probe = typed.merge("LAB_SCRIPT" => "#{__dir__}/#{script}.rb")
@@ -49,7 +50,7 @@ run_probe = lambda do |engine, script, **options|
   Open3.capture3(env, *args, **options)
 end
 
-%w[database_probe.rb fingerprint_probe.rb source_probe.rb].each do |script|
+%w[database_probe.rb fingerprint_probe.rb source_probe.rb transport_probe.rb].each do |script|
   commands.each_key do |engine|
     out, err, status = run_probe.call(engine, script)
     abort "#{engine} #{script} failed: #{status} #{out} #{err}" unless status.success? && out.empty? && err.empty?
