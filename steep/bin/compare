@@ -36,4 +36,8 @@ fi
 for item in status "$stream" stderr; do
   diff -u "$out/cruby.$item" "$out/zruby.$item" || failed=1
 done
+if [[ -n ${LAB_EXPECT_STATUS:-} && $(<"$out/cruby.status") != "$LAB_EXPECT_STATUS" ]]; then
+  echo "Expected status $LAB_EXPECT_STATUS, got $(<"$out/cruby.status"). See $out" >&2
+  failed=1
+fi
 exit "$failed"

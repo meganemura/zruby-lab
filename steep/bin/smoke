@@ -19,9 +19,23 @@ for name in "$@"; do
   if [[ -f $project/test_expectations.yml ]]; then
     args+=(--with-expectations=test_expectations.yml)
   fi
-  if ! PROJECT="$project" "$lab/steep/bin/compare" "${args[@]}"; then
+  expected=0
+  case "$name" in
+    diagnostics-ruby-unsat|enumerator) expected=1 ;;
+  esac
+  if ! LAB_EXPECT_STATUS=$expected PROJECT="$project" "$lab/steep/bin/compare" "${args[@]}"; then
     echo "FAIL $name"
     failed=1
+    continue
+  fi
+  if (( expected == 1 )); then
+    replay=$(mktemp -d "$lab/.work/replay.XXXXXXXX")
+    ruby "$lab/steep/test/smoke_numbers.rb" "$project" "$replay/expected.yml"
+    echo "Replaying $name with pinned type variable numbers"
+    if ! LAB_EXPECT_STATUS=0 PROJECT="$project" "$lab/steep/bin/compare" check -j1 --with-expectations="$replay/expected.yml"; then
+      echo "FAIL $name replay"
+      failed=1
+    fi
   fi
 done
 exit "$failed"

@@ -293,6 +293,19 @@ printed `A(1)` and `B(2)` where the fixture has `A(2)` and `B(3)`. The second
 printed `U(5)` in b.rb where the fixture has `U(3)`. The comparison retains
 these numbers. The other 43 projects returned 0.
 
+The smoke runner checks the pinned exit status as well as parity. For
+the two status-1 projects it runs a second comparison, using a temporary
+YAML file under `.work`. The [replay helper](../test/smoke_numbers.rb)
+changes just the identifiers listed above in the corresponding constraint
+message. It reads the upstream fixture independently of both engines'
+output. The replay must return 0 with the two expected diagnostics in
+diagnostics-ruby-unsat and three in enumerator. The upstream checkout
+remains unchanged. To rerun just these checks, use
+
+```sh
+steep/verify annotated smoke:diagnostics-ruby-unsat smoke:enumerator
+```
+
 Set `SMOKE_JOBS=4` to compare four projects concurrently. Each output
 directory is printed alongside its project name so the raw streams and
 exit codes can be traced even when the progress lines interleave.

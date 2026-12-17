@@ -246,7 +246,11 @@ On x86-64 Linux with CRuby 3.4.6 and the patched ZRuby ReleaseFast build,
 all 45 upstream smoke projects at Steep 212eb6f produced identical stdout,
 stderr and exit status with one worker. Of these, 43 exited successfully.
 Both engines returned status 1 for diagnostics-ruby-unsat and enumerator
-because their outputs differed from the stored expectations.
+because generated type variable numbers differed from the stored expectations.
+The runner checks these exit codes, then repeats both projects with
+[fixed identifier substitutions](steep/test/smoke_numbers.rb) in temporary
+copies. The two replays must return 0 on both engines. The original
+comparison still includes every identifier and the original exit codes.
 
 Across targeted runs, the 54 full suites and selected MasterTest cases yielded 1,210 tests and 5,422
 assertions per engine, with no failures or errors. Both skipped one
